@@ -48,11 +48,18 @@
   }
 
   function close() {
+    if (window.Panels.settings && window.Panels.settings.teardown) {
+      window.Panels.settings.teardown();
+    }
     window.DS.closeSheets();
     active = null;
   }
 
   function mount(kind, title) {
+    // 切到别的面板时先把设置面板的订阅/定时器退掉
+    if (kind !== 'settings' && window.Panels.settings && window.Panels.settings.teardown) {
+      window.Panels.settings.teardown();
+    }
     active = kind;
     window.DS.openSheet(sheetOf[kind]);
     const sheet = document.getElementById(sheetOf[kind]);

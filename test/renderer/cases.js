@@ -148,6 +148,56 @@
     });
   }
 
+  // ---------------------------------------------------------------- 6. A4 不透明度同步
+  {
+    window.Panels.openSettings();
+    await sleep(80);
+    const slider = document.querySelector('#settingsSheet input[type="range"]');
+    const sliderLabel = slider && slider.parentElement.querySelector('.history-count');
+    check('A4：设置面板打开且有不透明度滑杆', Boolean(slider && sliderLabel), {
+      hasSlider: Boolean(slider),
+    });
+
+    if (slider && sliderLabel) {
+      const before = window.__renderCount || 0;
+      window.__test.pushWindowOpacity(0.7);
+      await sleep(80);
+      check('A4：事件把数值写进状态', window.DS.getState().window.opacity === 0.7, {
+        opacity: window.DS.getState().window.opacity,
+      });
+      check('A4：滑杆与标签同步到 70%', slider.value === '70' && sliderLabel.textContent === '70%', {
+        value: slider.value,
+        label: sliderLabel.textContent,
+      });
+      check('A4：同步过程不触发 render()', (window.__renderCount || 0) === before, {
+        before,
+        after: window.__renderCount || 0,
+      });
+    }
+
+    window.Panels.close();
+    window.Panels.openSettings();
+    await sleep(80);
+    const reopened = document.querySelector('#settingsSheet input[type="range"]');
+    check('A4：关掉再打开滑杆仍是 70', Boolean(reopened) && reopened.value === '70', {
+      value: reopened ? reopened.value : null,
+    });
+
+    window.Panels.close();
+    let threw = false;
+    try {
+      window.__test.pushWindowOpacity(0.8);
+    } catch (err) {
+      threw = true;
+    }
+    await sleep(50);
+    check(
+      'A4：面板关闭后事件不报错且状态仍更新',
+      !threw && window.DS.getState().window.opacity === 0.8,
+      { threw, opacity: window.DS.getState().window.opacity }
+    );
+  }
+
   const failed = results.filter((r) => !r.ok);
   return { passed: results.length - failed.length, failed };
 })();

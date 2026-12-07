@@ -116,11 +116,35 @@ function opacityValue() {
 }
 
 let opacitySaveTimer = null;
+let opacityBroadcastTimer = null;
+let pendingOpacity = null;
+let lastOpacitySent = null;
+
+/**
+ * 轻量事件通道：只同步数值，不推进 stateRev、不触发渲染层 render()。
+ * 拖动时 50ms 合并一次，避免高频 IPC。
+ */
+function queueOpacityBroadcast(next) {
+  pendingOpacity = next;
+  if (opacityBroadcastTimer) return;
+  opacityBroadcastTimer = setTimeout(() => {
+    opacityBroadcastTimer = null;
+    const value = pendingOpacity;
+    pendingOpacity = null;
+    if (value === null || value === lastOpacitySent) return;
+    if (!mainWin || mainWin.isDestroyed()) return;
+    lastOpacitySent = value;
+    mainWin.webContents.send('window:opacity', { opacity: value });
+  }, 50);
+}
 
 function applyWindowOpacity(value, persist) {
   const next = Math.min(1, Math.max(0.6, Number(value) || 1));
   data.window.opacity = next;
-  if (mainWin && !mainWin.isDestroyed()) mainWin.setOpacity(next);
+  if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.setOpacity(next);
+    queueOpacityBroadcast(next);
+  }
   if (persist) {
     // 滑杆拖动时的高频调用合并成一次写盘
     clearTimeout(opacitySaveTimer);

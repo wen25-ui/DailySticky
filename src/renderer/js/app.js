@@ -48,6 +48,13 @@
     window.Panels.refreshActive();
   };
   api.onState(apply);
+  // 不透明度走独立轻量通道：只同步数值，不重建列表/面板
+  api.onWindowOpacity((payload) => {
+    DS.setWindowOpacity(payload && payload.opacity);
+    if (window.Panels.settings && window.Panels.settings.onOpacity) {
+      window.Panels.settings.onOpacity(payload && payload.opacity);
+    }
+  });
   api.getState().then((payload) => {
     apply(payload);
     if (payload.recoveryNotice) els.footerHint.textContent = payload.recoveryNotice;

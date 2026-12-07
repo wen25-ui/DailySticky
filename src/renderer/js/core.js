@@ -277,6 +277,12 @@
     setState: (next) => {
       state = next;
     },
+    /** 不透明度事件通道：只改数值，绝不 render() */
+    setWindowOpacity: (value) => {
+      const next = typeof value === 'number' ? value : NaN;
+      if (!state || !state.window || !Number.isFinite(next)) return;
+      state.window.opacity = Math.min(1, Math.max(0.6, next));
+    },
     getEls: () => els,
     getRev: () => lastRev,
     setRev: (rev) => {

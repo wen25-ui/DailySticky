@@ -12,11 +12,50 @@
     return window.Panels.ui.el(tag, className, text);
   }
 
+  let teardownCurrent = null;
+  const panel = { open, onOpacity: null, teardown: null };
+
   function open() {
+    // 面板可能因状态广播被重建：先退订上一次的监听与定时器，避免累积
+    if (teardownCurrent) teardownCurrent();
+
     const ui = window.Panels.ui;
-    const { body } = ui.mount('settings', '设置');
+    const { sheet, body } = ui.mount('settings', '设置');
     const state = window.DS.getState();
     const s = state.settings;
+
+    let disposed = false;
+    let flashTimer = null;
+    let opacityInput = null;
+    let pctNode = null;
+
+    /** 事件只同步数值：不重建面板、不回写 IPC */
+    const applyOpacity = (value) => {
+      if (disposed || !opacityInput || !pctNode || sheet.hidden) return;
+      if (typeof value !== 'number' || !Number.isFinite(value)) return;
+      const pct = Math.round(Math.min(1, Math.max(0.6, value)) * 100);
+      opacityInput.value = String(pct);
+      pctNode.textContent = `${pct}%`;
+    };
+
+    const unsubscribe = api.onWindowOpacity((payload) => {
+      applyOpacity(payload && payload.opacity);
+    });
+
+    const teardown = () => {
+      if (disposed) return;
+      disposed = true;
+      if (typeof unsubscribe === 'function') unsubscribe();
+      clearTimeout(flashTimer);
+      flashTimer = null;
+      if (teardownCurrent === teardown) teardownCurrent = null;
+      if (panel.onOpacity === applyOpacity) panel.onOpacity = null;
+      if (panel.teardown === teardown) panel.teardown = null;
+    };
+
+    teardownCurrent = teardown;
+    panel.onOpacity = applyOpacity;
+    panel.teardown = teardown;
 
     const status = el('div', 'hint');
     status.hidden = true;
@@ -26,8 +65,9 @@
       status.hidden = !message;
       status.textContent = message || '';
       status.className = isError ? 'hint warn' : 'hint';
+      clearTimeout(flashTimer);
       if (message) {
-        setTimeout(() => {
+        flashTimer = setTimeout(() => {
           if (status.textContent === message) status.hidden = true;
         }, 4000);
       }
@@ -142,6 +182,8 @@
     const startPct = Math.round((state.window.opacity ?? 1) * 100);
     opacity.value = String(startPct);
     const pctLabel = el('span', 'history-count', `${startPct}%`);
+    opacityInput = opacity;
+    pctNode = pctLabel;
     opacity.addEventListener('input', () => {
       const pct = Number(opacity.value);
       pctLabel.textContent = `${pct}%`;
@@ -199,5 +241,5 @@
   }
 
   window.Panels = window.Panels || {};
-  window.Panels.settings = { open };
+  window.Panels.settings = panel;
 })();

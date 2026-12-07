@@ -61,6 +61,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 let stateListener = null;
 let openListener = null;
 let remindListener = null;
+const opacityListeners = [];
 
 function record(name, args) {
   calls.push({ name, args: Array.isArray(args) ? args : [] });
@@ -86,6 +87,13 @@ contextBridge.exposeInMainWorld('ds', {
   onState: (cb) => {
     stateListener = cb;
   },
+  onWindowOpacity: (cb) => {
+    opacityListeners.push(cb);
+    return () => {
+      const index = opacityListeners.indexOf(cb);
+      if (index >= 0) opacityListeners.splice(index, 1);
+    };
+  },
   onRemind: (cb) => {
     remindListener = cb;
   },
@@ -108,5 +116,8 @@ contextBridge.exposeInMainWorld('__test', {
   },
   pushRemind: (payload) => {
     if (remindListener) remindListener(payload);
+  },
+  pushWindowOpacity: (value) => {
+    for (const cb of [...opacityListeners]) cb({ opacity: value });
   },
 });

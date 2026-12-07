@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('ds', {
   appAction: (name) => ipcRenderer.invoke('app:action', name),
   remindAction: (action) => ipcRenderer.invoke('remind:action', { action }),
   onState: (cb) => ipcRenderer.on('state:changed', (_event, payload) => cb(payload)),
+  onWindowOpacity: (cb) => {
+    const handler = (_event, payload) => cb(payload);
+    ipcRenderer.on('window:opacity', handler);
+    // 返回退订函数：面板重建/关闭时必须摘掉监听，避免累积
+    return () => ipcRenderer.removeListener('window:opacity', handler);
+  },
   onRemind: (cb) => ipcRenderer.on('remind:show', (_event, payload) => cb(payload)),
   onOpen: (cb) => ipcRenderer.on('ui:open', (_event, section) => cb(section)),
 });
