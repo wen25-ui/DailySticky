@@ -1,0 +1,29 @@
+
+### A3 第一天（首次顺延）
+{
+  "view": {
+    "bannerHidden": false,
+    "bannerText": "昨天还有 1 项未完成",
+    "badge": "顺延 1 天",
+    "renderCount": 1
+  },
+  "data": {
+    "carriedDays": 1,
+    "carriedReviewed": false,
+    "carriedFrom": "2026-12-06"
+  }
+}
+
+### A3 第二天（同一批未处理）
+{
+  "view": {
+    "bannerHidden": true,
+    "bannerText": "昨天还有任务未完成",
+    "badge": "顺延 2 天"
+  },
+  "data": {
+    "carriedDays": 2,
+    "carriedReviewed": true,
+    "carriedFrom": "2026-12-06"
+  }
+}

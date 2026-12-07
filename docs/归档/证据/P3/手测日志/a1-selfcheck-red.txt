@@ -1,0 +1,152 @@
+  ok  parseHM accepts valid and rejects invalid values
+  ok  slotBounds respects start/end within a day
+  ok  slotBounds treats end <= start as a point reminder (no cross-day)
+  ok  normalizeSlot clears an end that is not after the start
+  ok  slotBounds gives point reminders a 10 minute window
+  ok  isInDnd handles overnight ranges
+  ok  isInDnd handles same-day ranges
+  ok  fires once when the window opens
+  ok  does not fire before the window opens
+  ok  does not fire twice when repeats are disabled
+  ok  repeats after the configured interval
+  ok  stops at the repeat limit
+  ok  snooze postpones and then fires
+  ok  dnd suppresses instead of firing
+  ok  global pause suppresses
+  ok  a 23:00–01:00 slot is a point reminder and never fires after midnight
+  ok  reports a missed window that was never attempted
+  ok  does not re-report a missed window on the same day
+  ok  completed tasks are ignored
+  ok  rollover archives finished work and carries the rest
+  ok  rollover resets reminder state on carried tasks
+  ok  rollover is a no-op within the same day
+  ok  A1: shiftDate 只做本地日历运算
+node.exe : FAIL  A1: 归档按 carriedFrom 写回来源日期，且不清零已有完成数
+所在位置 行:1 字符: 290
++ ... \node.exe'; & $node test/core.test.js > $env:TEMP\ds-a1-red.txt 2>&1; ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL  A1: 归档按 c...回来源日期，且不清零已有完成数:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    archived: 1,
+    dates: [
++     '2026-12-04'
+-     '2026-12-03'
+    ]
+  }
+
+    at D:\project\DailySticky\test\core.test.js:307:10
+    at test (D:\project\DailySticky\test\core.test.js:21:5)
+    at Object.<anonymous> (D:\project\DailySticky\test\core.test.js:293:1)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Object],
+  expected: [Object],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+FAIL  A1: 批量归档跨来源日期时分组生成多条记录
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    archived: 2,
+    dates: [
++     '2026-12-04'
+-     '2026-12-02',
+-     '2026-12-03'
+    ]
+  }
+
+    at D:\project\DailySticky\test\core.test.js:324:10
+    at test (D:\project\DailySticky\test\core.test.js:21:5)
+    at Object.<anonymous> (D:\project\DailySticky\test\core.test.js:317:1)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Object],
+  expected: [Object],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+FAIL  A1: 旧任务没有 carriedFrom 时归档到"今天减 1 天"
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    archived: 1,
+    dates: [
++     '2026-12-04'
+-     '2026-12-03'
+    ]
+  }
+
+    at D:\project\DailySticky\test\core.test.js:337:10
+    at test (D:\project\DailySticky\test\core.test.js:21:5)
+    at Object.<anonymous> (D:\project\DailySticky\test\core.test.js:334:1)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Object],
+  expected: [Object],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+FAIL  A1: carriedFrom 晚于今天时按脏数据清洗到昨天
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    archived: 1,
+    dates: [
++     '2026-12-04'
+-     '2026-12-03'
+    ]
+  }
+
+    at D:\project\DailySticky\test\core.test.js:348:10
+    at test (D:\project\DailySticky\test\core.test.js:21:5)
+    at Object.<anonymous> (D:\project\DailySticky\test\core.test.js:341:1)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Object],
+  expected: [Object],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+  ok  A1: 旧 data.json 缺 carriedFrom 时 normalize 为 null
+  ok  store round-trips tasks
+  ok  store falls back to the previous file when data.json is corrupt
+  ok  store drops malformed tasks but keeps valid ones
+
+27 checks passed (with failures)

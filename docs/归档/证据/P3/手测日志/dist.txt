@@ -1,0 +1,27 @@
+node.exe : $ electron-builder
+所在位置 行:1 字符: 383
++ ... \pnpm.mjs'; & $node $pnpm run dist > $env:TEMP\ds-dist2.txt 2>&1; "EX ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ electron-builder:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  • electron-builder  version=25.1.8 os=10.0.26300
+  • loaded configuration  file=D:\project\DailySticky\electron-builder.yml
+  • executing @electron/rebuild  electronVersion=33.2.0 arch=x64 buildFromSource=false appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=33.2.0 appOutDir=dist\win-unpacked
+  • updating asar integrity executable resource  executablePath=dist\win-unpacked\DailySticky.exe
+  • signing with signtool.exe  path=dist\win-unpacked\DailySticky.exe
+  • no signing info identified, signing is skipped  signHook=false cscInfo=null
+  • building        target=nsis file=dist\DailySticky.Setup.1.0.1.exe archs=x64 oneClick=false perMachine=false
+  • signing with signtool.exe  path=dist\win-unpacked\resources\elevate.exe
+  • no signing info identified, signing is skipped  signHook=false cscInfo=null
+  • signing with signtool.exe  path=dist\__uninstaller-nsis-daily-sticky.exe
+  • no signing info identified, signing is skipped  signHook=false cscInfo=null
+  • signing with signtool.exe  path=dist\DailySticky.Setup.1.0.1.exe
+  • no signing info identified, signing is skipped  signHook=false cscInfo=null
+  • building block map  blockMapFile=dist\DailySticky.Setup.1.0.1.exe.blockmap
+  • building        target=portable file=dist\DailySticky.1.0.1.portable.exe archs=x64
+  • signing with signtool.exe  path=dist\DailySticky.1.0.1.portable.exe
+  • no signing info identified, signing is skipped  signHook=false cscInfo=null

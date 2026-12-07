@@ -1,0 +1,22 @@
+
+### 旧数据启动后
+{
+  "version": 1,
+  "taskCount": 1,
+  "carriedFrom": null,
+  "voidedDate": null,
+  "history": [
+    {
+      "date": "2026-12-06",
+      "done": 0,
+      "total": 2,
+      "items": 1
+    }
+  ],
+  "historyEntryCount": 1,
+  "view": {
+    "taskRows": 1,
+    "bannerHidden": true,
+    "historyRows": 0
+  }
+}

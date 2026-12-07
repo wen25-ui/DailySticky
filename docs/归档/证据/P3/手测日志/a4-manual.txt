@@ -1,0 +1,32 @@
+
+### A4 拖动前
+{
+  "renderCount": 1,
+  "value": "100",
+  "label": "100%",
+  "scrollTop": 80
+}
+
+### A4 拖到 70% 后
+{
+  "renderCount": 1,
+  "value": "70",
+  "label": "70%",
+  "opacity": 0.7,
+  "scrollTop": 80,
+  "dataJsonOpacity": 0.7
+}
+
+### A4 关掉再打开
+{
+  "value": "70",
+  "label": "70%"
+}
+
+### A4 重启后
+{
+  "value": "70",
+  "label": "70%",
+  "opacity": 0.7,
+  "savedOpacity": 0.7
+}

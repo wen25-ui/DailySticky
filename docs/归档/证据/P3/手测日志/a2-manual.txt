@@ -1,0 +1,30 @@
+
+### A2 免打扰内到点
+{
+  "voidedDate": "2026-12-07",
+  "attemptDate": "2026-12-07",
+  "count": 0,
+  "remindWindowTargets": 0,
+  "ui": {
+    "pauseHintHidden": true,
+    "progress": "0 / 1"
+  },
+  "dnd": {
+    "enabled": true,
+    "start": "00:00",
+    "end": "23:59"
+  }
+}
+
+### A2 免打扰结束后重启（不补弹）
+{
+  "voidedDate": "2026-12-07",
+  "attemptDate": "2026-12-07",
+  "count": 0,
+  "remindWindowTargets": 0,
+  "dnd": {
+    "enabled": false,
+    "start": "00:00",
+    "end": "23:59"
+  }
+}
