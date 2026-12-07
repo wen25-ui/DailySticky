@@ -41,22 +41,33 @@ pnpm run dist         # 打包出安装版 + 绿色版 exe
 
 ## 打包产物
 
-`pnpm run dist` 后在 `dist/` 生成：
+`pnpm run dist` 后在 `dist/` 生成（文件名带当前 `package.json` 版本号，当前为 1.0.1）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `DailySticky.Setup.1.0.0.exe` | NSIS 安装版，可选安装目录，自动创建快捷方式 |
-| `DailySticky.1.0.0.portable.exe` | 绿色版，双击即用，无需安装 |
+| `DailySticky.Setup.<version>.exe` | NSIS 安装版，可选安装目录，自动创建快捷方式 |
+| `DailySticky.<version>.portable.exe` | 绿色版，双击即用，无需安装 |
 
 两个产物都自带运行环境，接收方电脑不需要安装 Node、.NET 或任何运行时。
 
-**对外交付**用到的安装包放在 `release/`，与 `使用说明.txt` 一起发出去即可：
+**对外交付**由 `pnpm run release:stage` 按版本归档到 `release/v<version>/`，与 `使用说明.txt`、校验文件一起发出：
 
 ```
 release/
-├─ DailySticky-Setup-1.0.0.exe    ← 发给别人的就是这一个
-└─ 使用说明.txt
+├─ v1.0.1/
+│  ├─ DailySticky-Setup-1.0.1.exe        ← 发给别人的就是这一个
+│  ├─ DailySticky.1.0.1.portable.exe
+│  ├─ 使用说明.txt
+│  ├─ CHANGELOG.md
+│  ├─ RELEASE.md
+│  └─ SHA256SUMS.txt
+├─ v1.0.0/                               ← 1.0.0 存量安装包（回退用）
+├─ LATEST.txt
+└─ README.md
 ```
+
+版本号规则、发布步骤、源码/安装版/数据回退见 [docs/发布与回退.md](docs/发布与回退.md)，
+每个版本改了什么见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 数据位置
 

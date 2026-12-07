@@ -1,6 +1,6 @@
 {
   "name": "daily-sticky",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DailySticky - a lightweight sticky note task list for Windows",
   "main": "src/main/main.js",
   "author": "DailySticky",
@@ -13,7 +13,8 @@
     "test:renderer": "electron test/renderer/main.js",
     "test": "node scripts/check.js && node test/core.test.js && electron test/renderer/main.js",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "release:stage": "node scripts/stage-release.js"
   },
   "devDependencies": {
     "electron": "33.2.0",
