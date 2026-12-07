@@ -14,6 +14,7 @@ crop-*.png
 smoke.png
 verify.png
 docs/归档/证据/P3/data/
+docs/归档/证据/P5/data*/
 /.acl-recovery/
 /.p3-evidence/
 /.p5-evidence/

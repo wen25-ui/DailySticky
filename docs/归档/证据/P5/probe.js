@@ -3,7 +3,17 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const ROOT = path.join(__dirname, '..');
+// 仓库根 = 最近一个含 package.json 的祖先目录
+function findRepoRoot(start) {
+  let dir = start;
+  while (!fs.existsSync(path.join(dir, 'package.json'))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error('找不到 package.json（repo root）');
+    dir = parent;
+  }
+  return dir;
+}
+const ROOT = findRepoRoot(__dirname);
 const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

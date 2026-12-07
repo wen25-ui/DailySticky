@@ -4,7 +4,7 @@
  * P5 手测驱动（临时脚本，不属于产品代码）：
  * 用 CDP 操作真实 Electron 窗口验证任务备注，并保存截图、data.json 与导出文件。
  *
- * 用法：node .p5-evidence/verify.js
+ * 用法：node docs/归档/证据/P5/verify.js
  */
 
 const fs = require('node:fs');
@@ -12,7 +12,17 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 
-const ROOT = path.join(__dirname, '..');
+// 仓库根 = 最近一个含 package.json 的祖先目录（本脚本可放在仓库任意层级）
+function findRepoRoot(start) {
+  let dir = start;
+  while (!fs.existsSync(path.join(dir, 'package.json'))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error('找不到 package.json（repo root）');
+    dir = parent;
+  }
+  return dir;
+}
+const ROOT = findRepoRoot(__dirname);
 const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
 const EVIDENCE = __dirname;
 const DATA_DIR = path.join(EVIDENCE, 'data');
@@ -217,6 +227,19 @@ async function clickSelector(cdp, selector) {
   await sleep(120);
 }
 
+// 点开备注按钮并等到 textarea 真正挂上（点击后是异步渲染，固定 sleep 偶发不够）
+async function openNote(cdp, selector) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await clickSelector(cdp, selector);
+    for (let i = 0; i < 24; i += 1) {
+      const open = await cdp.eval("Boolean(document.querySelector('#taskList .note-inline textarea'))");
+      if (open) return;
+      await sleep(50);
+    }
+  }
+  throw new Error(`备注编辑器没有打开: ${selector}`);
+}
+
 async function key(cdp, keyName, code, vk, modifiers = 0) {
   await cdp.send('Input.dispatchKeyEvent', {
     type: 'keyDown',
@@ -337,8 +360,7 @@ async function main() {
   })()`);
 
   // 1) 点开备注（真实鼠标），出现 textarea 并聚焦
-  await clickSelector(ctx.renderer, `${rowSel('p5-1')} .note-btn`);
-  await sleep(200);
+  await openNote(ctx.renderer, `${rowSel('p5-1')} .note-btn`);
   out.opened = await ctx.renderer.eval(`(() => {
     const area = document.querySelector('#taskList .note-inline textarea');
     const title = document.querySelector('#taskList .task[data-id="p5-1"] .task-title');
@@ -370,8 +392,7 @@ async function main() {
   };
 
   // 3) 重新点开，内容还在；再用真实鼠标点击空白处触发 blur 保存
-  await clickSelector(ctx.renderer, `${rowSel('p5-1')} .note-btn`);
-  await sleep(200);
+  await openNote(ctx.renderer, `${rowSel('p5-1')} .note-btn`);
   out.reopenedValue = await ctx.renderer.eval(
     "document.querySelector('#taskList .note-inline textarea').value"
   );
@@ -390,8 +411,7 @@ async function main() {
   };
 
   // 4) Esc 放弃修改
-  await clickSelector(ctx.renderer, `${rowSel('p5-2')} .note-btn`);
-  await sleep(150);
+  await openNote(ctx.renderer, `${rowSel('p5-2')} .note-btn`);
   await ctx.renderer.eval(`(() => {
     const area = document.querySelector('#taskList .note-inline textarea');
     area.value = '不该保存的内容';
@@ -410,8 +430,7 @@ async function main() {
   };
 
   // 5) 清空保存 = 删除备注
-  await clickSelector(ctx.renderer, `${rowSel('p5-2')} .note-btn`);
-  await sleep(150);
+  await openNote(ctx.renderer, `${rowSel('p5-2')} .note-btn`);
   await ctx.renderer.eval(`(() => {
     const area = document.querySelector('#taskList .note-inline textarea');
     area.value = '临时内容';
@@ -421,8 +440,7 @@ async function main() {
   })()`);
   await key(ctx.renderer, 'Enter', 'Enter', 13, 2);
   await sleep(300);
-  await clickSelector(ctx.renderer, `${rowSel('p5-2')} .note-btn`);
-  await sleep(150);
+  await openNote(ctx.renderer, `${rowSel('p5-2')} .note-btn`);
   await ctx.renderer.eval(`(() => {
     const area = document.querySelector('#taskList .note-inline textarea');
     area.value = '   ';
@@ -447,8 +465,7 @@ async function main() {
   };
 
   // 6) 展开 A 后点 B：A 的修改先保存，B 展开，且至多一个编辑器
-  await clickSelector(ctx.renderer, `${rowSel('p5-3')} .note-btn`);
-  await sleep(150);
+  await openNote(ctx.renderer, `${rowSel('p5-3')} .note-btn`);
   await ctx.renderer.eval(`(() => {
     const area = document.querySelector('#taskList .note-inline textarea');
     area.value = '互斥测试：B 的备注';
