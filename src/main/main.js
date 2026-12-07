@@ -15,7 +15,7 @@ const {
 } = require('electron');
 
 const { Store, todayStr, nowIso, migrate } = require('./store');
-const { planTick } = require('./scheduler');
+const { planTick, applyTickPlan } = require('./scheduler');
 const { applyRollover, archiveCarriedTasks, countUnreviewedCarried } = require('./rollover');
 const { createMainWindow, createRemindWindow, placeRemindWindow, ASSETS } = require('./window');
 
@@ -166,36 +166,12 @@ function tick() {
   const now = new Date();
   try {
     const rolled = applyRollover(data, now);
-    let changed = rolled.changed;
-
     const plan = planTick(data, now);
+    const applied = applyTickPlan(data, plan, now);
+    let changed = rolled.changed || applied.changed;
 
-    for (const item of plan.due) {
-      const task = item.task;
-      if (!task.remind) task.remind = {};
-      // 只有真正写入新值才算变更：暂停/免打扰期间 planTick 会每秒产出 suppress，
-      // 无条件置 changed 会导致每秒写盘 + 每秒广播。
-      if (task.remind.attemptDate !== plan.today) {
-        task.remind.attemptDate = plan.today;
-        changed = true;
-      }
-      if (item.kind === 'fire') {
-        task.remind.count = (task.remind.count || 0) + 1;
-        task.remind.lastAt = now.toISOString();
-        task.remind.snoozeUntil = null;
-        reminderQueue.push(task.id);
-        changed = true;
-      }
-    }
-
-    for (const item of plan.missed) {
-      if (!item.task.remind) item.task.remind = {};
-      if (item.task.remind.attemptDate !== plan.today) {
-        item.task.remind.attemptDate = plan.today;
-        changed = true;
-      }
-      missedIds.add(item.task.id);
-    }
+    for (const id of applied.fire) reminderQueue.push(id);
+    for (const id of applied.missed) missedIds.add(id);
 
     data.lastTickAt = now.getTime();
 
@@ -617,7 +593,7 @@ function setupIpc() {
       createdAt: nowIso(),
       doneAt: null,
       slot: payload.slot || null,
-      remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null },
+      remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null, voidedDate: null },
       carriedDays: 0,
       carriedReviewed: false,
     });
@@ -636,7 +612,7 @@ function setupIpc() {
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'slot')) {
       task.slot = patch.slot;
-      task.remind = { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null };
+      task.remind = { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null, voidedDate: null };
     }
     save();
     return ok();

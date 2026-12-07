@@ -95,6 +95,9 @@ function planTick(data, now = new Date()) {
 
     const r = task.remind || {};
 
+    // 免打扰作废：本次提醒当天不再参与任何提醒判定（不弹、也不进"错过"汇总）
+    if (r.voidedDate === today) continue;
+
     if (now.getTime() >= bounds.end.getTime()) {
       const attempted = r.attemptDate === today;
       const age = now.getTime() - bounds.end.getTime();
@@ -107,13 +110,62 @@ function planTick(data, now = new Date()) {
     if (!shouldFire(task, settings, now)) continue;
 
     if (paused || dnd) {
-      due.push({ task, kind: 'suppress', reason: paused ? 'paused' : 'dnd' });
+      // 暂停 = 静音（不作废）；免打扰 = 作废（void），两者语义不同
+      due.push({ task, kind: 'suppress', reason: paused ? 'paused' : 'dnd', void: !paused && dnd });
     } else {
       due.push({ task, kind: 'fire' });
     }
   }
 
   return { due, missed, today };
+}
+
+/**
+ * 把 planTick 的结论写回 data（纯数据操作，不碰 Electron）。
+ * 只写真正变化的字段，保持"空转不写盘"的性质。
+ * 返回 { changed, fire: [taskId], missed: [taskId] }。
+ */
+function applyTickPlan(data, plan, now) {
+  const fire = [];
+  const missed = [];
+  let changed = false;
+
+  for (const item of plan.due || []) {
+    const task = item.task;
+    if (!task.remind) task.remind = {};
+    if (item.kind === 'fire') {
+      task.remind.count = (task.remind.count || 0) + 1;
+      task.remind.lastAt = now.toISOString();
+      task.remind.snoozeUntil = null;
+      task.remind.attemptDate = plan.today;
+      fire.push(task.id);
+      changed = true;
+    } else if (item.kind === 'suppress' && item.void === true) {
+      // 免打扰作废：记 voidedDate 让当天不再判定；attemptDate 保证不会被 missed 重新捡起
+      if (task.remind.voidedDate !== plan.today) {
+        task.remind.voidedDate = plan.today;
+        changed = true;
+      }
+      if (task.remind.attemptDate !== plan.today) {
+        task.remind.attemptDate = plan.today;
+        changed = true;
+      }
+    }
+    // 暂停静音：什么字段都不写 —— 不写盘、恢复后窗口内仍可 fire，
+    // 窗口已过则由 missed 分支收进"错过"汇总
+  }
+
+  for (const item of plan.missed || []) {
+    const task = item.task;
+    if (!task.remind) task.remind = {};
+    if (task.remind.attemptDate !== plan.today) {
+      task.remind.attemptDate = plan.today;
+      changed = true;
+    }
+    missed.push(task.id);
+  }
+
+  return { changed, fire, missed };
 }
 
 module.exports = {
@@ -124,6 +176,7 @@ module.exports = {
   isPaused,
   shouldFire,
   planTick,
+  applyTickPlan,
   POINT_WINDOW_MS,
   MISSED_GRACE_MS,
 };

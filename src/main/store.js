@@ -81,6 +81,7 @@ function normalizeTask(t) {
       lastAt: remind.lastAt || null,
       snoozeUntil: remind.snoozeUntil || null,
       attemptDate: remind.attemptDate || null,
+      voidedDate: remind.voidedDate || null,
     },
     carriedDays: Number.isFinite(t.carriedDays) ? t.carriedDays : 0,
     carriedReviewed: Boolean(t.carriedReviewed),

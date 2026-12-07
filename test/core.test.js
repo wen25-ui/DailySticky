@@ -12,7 +12,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { Store, normalizeSlot } = require('../src/main/store');
-const { planTick, slotBounds, isInDnd, parseHM } = require('../src/main/scheduler');
+const { planTick, applyTickPlan, slotBounds, isInDnd, parseHM } = require('../src/main/scheduler');
 const {
   applyRollover,
   shiftDate,
@@ -241,6 +241,112 @@ test('completed tasks are ignored', () => {
   const plan = planTick(makeData([task]), at(9, 5));
   assert.strictEqual(plan.due.length, 0);
   assert.strictEqual(plan.missed.length, 0);
+});
+
+// ---------------------------------------------------------------- A2 免打扰作废
+
+function dndSettings(overrides = {}) {
+  return Object.assign(
+    { dnd: { enabled: true, start: '22:00', end: '08:00' } },
+    overrides
+  );
+}
+
+test('A2: 免打扰内到点作废本次提醒（void === true）', () => {
+  const task = makeTask({ slot: { start: '07:00', end: '09:00' } });
+  const data = makeData([task], dndSettings());
+  const plan = planTick(data, at(7, 10));
+  assert.strictEqual(plan.due.length, 1);
+  assert.strictEqual(plan.due[0].kind, 'suppress');
+  assert.strictEqual(plan.due[0].reason, 'dnd');
+  assert.strictEqual(plan.due[0].void, true);
+
+  const applied = applyTickPlan(data, plan, at(7, 10));
+  assert.strictEqual(applied.changed, true);
+  assert.deepStrictEqual(applied.fire, []);
+  assert.strictEqual(task.remind.voidedDate, '2026-12-04');
+  assert.strictEqual(task.remind.attemptDate, '2026-12-04');
+});
+
+test('A2: 免打扰结束后不补弹', () => {
+  const task = makeTask({ slot: { start: '07:00', end: '09:00' } });
+  const data = makeData([task], dndSettings());
+  applyTickPlan(data, planTick(data, at(7, 10)), at(7, 10));
+
+  const plan = planTick(data, at(8, 30));
+  assert.deepStrictEqual(plan.due, []);
+  assert.deepStrictEqual(plan.missed, []);
+  // 作废后同一天再 tick 也不产出 suppress（不再每秒触发）
+  assert.deepStrictEqual(planTick(data, at(7, 11)).due, []);
+});
+
+test('A2: 已作废的提醒不进入"错过"汇总', () => {
+  const task = makeTask({ slot: { start: '07:00', end: '09:00' } });
+  const data = makeData([task], dndSettings());
+  applyTickPlan(data, planTick(data, at(7, 10)), at(7, 10));
+
+  const plan = planTick(data, at(9, 30));
+  assert.deepStrictEqual(plan.missed, []);
+  assert.deepStrictEqual(applyTickPlan(data, plan, at(9, 30)).missed, []);
+});
+
+test('A2: 暂停只静音不作废，恢复后窗口内仍弹', () => {
+  const task = makeTask({ slot: { start: '12:00', end: '13:00' } });
+  const data = makeData([task], { pausedUntil: at(12, 40).toISOString() });
+  const plan = planTick(data, at(12, 30));
+  assert.strictEqual(plan.due.length, 1);
+  assert.strictEqual(plan.due[0].kind, 'suppress');
+  assert.strictEqual(plan.due[0].reason, 'paused');
+  assert.strictEqual(plan.due[0].void, false);
+
+  const suppressed = applyTickPlan(data, plan, at(12, 30));
+  assert.strictEqual(suppressed.changed, false);
+  assert.strictEqual(task.remind.attemptDate, null);
+  assert.strictEqual(task.remind.voidedDate, undefined);
+
+  data.settings.pausedUntil = null;
+  const resumed = planTick(data, at(12, 41));
+  assert.strictEqual(resumed.due.length, 1);
+  assert.strictEqual(resumed.due[0].kind, 'fire');
+  const applied = applyTickPlan(data, resumed, at(12, 41));
+  assert.deepStrictEqual(applied.fire, [task.id]);
+  assert.strictEqual(task.remind.count, 1);
+});
+
+test('A2: 暂停期间窗口已结束的提醒进入"错过"汇总', () => {
+  const task = makeTask({ slot: { start: '12:00', end: '13:00' } });
+  const data = makeData([task], { pausedUntil: at(14, 0).toISOString() });
+  const plan = planTick(data, at(13, 30));
+  assert.deepStrictEqual(plan.due, []);
+  assert.strictEqual(plan.missed.length, 1);
+
+  const applied = applyTickPlan(data, plan, at(13, 30));
+  assert.deepStrictEqual(applied.missed, [task.id]);
+  assert.strictEqual(task.remind.attemptDate, '2026-12-04');
+});
+
+test('A2: 作废逻辑不影响重复提醒次数上限', () => {
+  const task = makeTask({ slot: { start: '14:00', end: '15:00' } });
+  const data = makeData([task], dndSettings({ repeatIntervalMin: 5, repeatLimit: 3 }));
+  let fires = 0;
+  for (const now of [at(14, 0), at(14, 6), at(14, 12), at(14, 20)]) {
+    fires += applyTickPlan(data, planTick(data, now), now).fire.length;
+  }
+  assert.strictEqual(fires, 3);
+  assert.strictEqual(task.remind.count, 3);
+});
+
+test('A2: 旧数据 remind 缺 voidedDate 时 normalize 补 null', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-voided-'));
+  fs.writeFileSync(
+    path.join(dir, 'data.json'),
+    JSON.stringify({ tasks: [{ title: 'old', remind: { count: 1, lastAt: null } }] }),
+    'utf8'
+  );
+  const store = new Store(dir);
+  store.load();
+  assert.strictEqual(store.data.tasks[0].remind.voidedDate, null);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 // ---------------------------------------------------------------- rollover

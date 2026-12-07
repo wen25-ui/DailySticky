@@ -99,7 +99,7 @@ function applyRollover(data, now = new Date()) {
     // 同一批只提示一次：首次顺延（0 → 1 天）为未复核，之后自动视为已复核
     carriedReviewed: (task.carriedDays || 0) > 0,
     carriedFrom: task.carriedFrom || archiveDate,
-    remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null },
+    remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null, voidedDate: null },
   }));
 
   data.history.sort((a, b) => (a.date < b.date ? 1 : -1));
