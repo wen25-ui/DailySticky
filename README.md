@@ -33,8 +33,9 @@ pnpm run dist         # 打包出安装版 + 绿色版 exe
 > 也不会被安装版的单实例锁挡住，两个版本可以同时运行。同时运行时只有一个能拿到 `Ctrl+Alt+Q`，
 > 另一个会自动回退到备用热键（可在各自设置里改回）。
 >
-> 首次 `pnpm run dist` 会从 npmmirror 下载 Electron 与 NSIS。Windows 未开启开发者模式时，
-> electron-builder 解压 winCodeSign 会因 macOS 符号链接权限失败；处理办法见 `接管报告.md`。
+> 首次 `pnpm run dist` 会下载 Electron 与 NSIS（仓库已配 npmmirror 镜像，完整命令与环境变量见 `接管报告.md`）。
+> Windows 未开启开发者模式时，electron-builder 解压 winCodeSign 会因 macOS 符号链接权限失败；
+> 处理办法同样见 `接管报告.md`。
 
 ## 打包产物
 
