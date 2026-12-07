@@ -1,0 +1,56 @@
+$ node scripts/check.js && node test/core.test.js && electron test/renderer/main.js
+check: 21 files ok
+  ok  parseHM accepts valid and rejects invalid values
+  ok  slotBounds respects start/end within a day
+  ok  slotBounds treats end <= start as a point reminder (no cross-day)
+  ok  normalizeSlot clears an end that is not after the start
+  ok  slotBounds gives point reminders a 10 minute window
+  ok  isInDnd handles overnight ranges
+  ok  isInDnd handles same-day ranges
+  ok  fires once when the window opens
+  ok  does not fire before the window opens
+  ok  does not fire twice when repeats are disabled
+  ok  repeats after the configured interval
+  ok  stops at the repeat limit
+  ok  snooze postpones and then fires
+  ok  dnd suppresses instead of firing
+  ok  global pause suppresses
+  ok  a 23:00–01:00 slot is a point reminder and never fires after midnight
+  ok  reports a missed window that was never attempted
+  ok  does not re-report a missed window on the same day
+  ok  completed tasks are ignored
+  ok  A2: 免打扰内到点作废本次提醒（void === true）
+  ok  A2: 免打扰结束后不补弹
+  ok  A2: 已作废的提醒不进入"错过"汇总
+  ok  A2: 暂停只静音不作废，恢复后窗口内仍弹
+  ok  A2: 暂停期间窗口已结束的提醒进入"错过"汇总
+  ok  A2: 作废逻辑不影响重复提醒次数上限
+  ok  A2: 旧数据 remind 缺 voidedDate 时 normalize 补 null
+  ok  rollover archives finished work and carries the rest
+  ok  rollover resets reminder state on carried tasks
+  ok  rollover is a no-op within the same day
+  ok  A1: shiftDate 只做本地日历运算
+  ok  A1: 归档按 carriedFrom 写回来源日期，且不清零已有完成数
+  ok  A1: 批量归档跨来源日期时分组生成多条记录
+  ok  A1: 旧任务没有 carriedFrom 时归档到"今天减 1 天"
+  ok  A1: carriedFrom 晚于今天时按脏数据清洗到昨天
+  ok  A1: 旧 data.json 缺 carriedFrom 时 normalize 为 null
+  ok  A3: 第一次顺延出现横幅，carriedFrom 记为来源日期
+  ok  A3: 第二天再次顺延不再提示，carriedDays 累加、carriedFrom 不变
+  ok  A3: 第三天仍然不提示
+  ok  A3: 用户点过"顺延"后再跨天也不提示
+  ok  A3: 已完成的任务不计入横幅
+  ok  P5: normalizeTask 补空备注、保留换行、超长截断
+  ok  P5: normalizeHistory 给旧条目补空备注、保留新条目备注
+  ok  P5: 顺延后任务备注不丢
+  ok  P5: 归档写回备注（空备注写空字符串）
+  ok  P5: rollover 归档已完成任务时带上备注
+  ok  P5: CSV 恒带备注列，多行备注压成 " / "
+  ok  P5: Markdown 多行备注逐行加引用
+  ok  store round-trips tasks
+  ok  store falls back to the previous file when data.json is corrupt
+  ok  store drops malformed tasks but keeps valid ones
+
+50 checks passed
+
+renderer: 33 passed, 0 failed

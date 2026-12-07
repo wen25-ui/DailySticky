@@ -1,0 +1,7 @@
+﻿
+FAIL  P5：点开出现 textarea，值等于备注  {"value":null}
+FAIL  P5：打开后 textarea 自动聚焦  {"active":"BODY"}
+FAIL  P5：展开时该行不渲染备注按钮  {"hasButton":true}
+FAIL  P5：广播后 textarea 仍在且内容不丢  {"same":true,"value":null}
+FAIL  P5：保存后备注按钮转为常显
+renderer: 22 passed, 5 failed
