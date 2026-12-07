@@ -61,7 +61,7 @@ release/
 │  ├─ CHANGELOG.md
 │  ├─ RELEASE.md
 │  └─ SHA256SUMS.txt
-├─ v1.0.0/                               ← 1.0.0 存量安装包（回退用）
+├─ v1.0.0/                               ← 1.0.0 存量安装备份（回退用）
 ├─ LATEST.txt
 └─ README.md
 ```
