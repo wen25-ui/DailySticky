@@ -1,0 +1,6 @@
+# pnpm 11 用 allowBuilds，pnpm 10 用 onlyBuiltDependencies；两种格式都保留，换版本时不用再改
+allowBuilds:
+  electron: true
+onlyBuiltDependencies:
+  - electron
+  - electron-builder

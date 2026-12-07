@@ -1,0 +1,339 @@
+'use strict';
+
+/**
+ * Logic-level tests for the parts that do not need an Electron runtime:
+ * persistence, scheduling decisions, and the midnight rollover.
+ * Run with: node test/core.test.js
+ */
+
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { Store, normalizeSlot } = require('../src/main/store');
+const { planTick, slotBounds, isInDnd, parseHM } = require('../src/main/scheduler');
+const { applyRollover } = require('../src/main/rollover');
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (err) {
+    console.error(`FAIL  ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+function makeTask(overrides = {}) {
+  return Object.assign(
+    {
+      id: Math.random().toString(36).slice(2),
+      title: 'task',
+      done: false,
+      order: 1,
+      createdAt: new Date().toISOString(),
+      doneAt: null,
+      slot: null,
+      remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null },
+      carriedDays: 0,
+      carriedReviewed: false,
+    },
+    overrides
+  );
+}
+
+function makeData(tasks, settings = {}) {
+  return {
+    version: 1,
+    // 与 at() 的固定日期保持一致，测试结果不能随真实运行日期漂移
+    lastArchivedDate: '2026-12-04',
+    lastTickAt: Date.now(),
+    window: {},
+    settings: Object.assign(
+      {
+        hotkey: 'Alt+Q',
+        autoStart: true,
+        dnd: { enabled: false, start: '22:00', end: '08:00' },
+        repeatIntervalMin: 0,
+        repeatLimit: 3,
+        sound: true,
+        dimOnBlur: true,
+        pausedUntil: null,
+      },
+      settings
+    ),
+    tasks,
+    history: [],
+  };
+}
+
+const at = (h, m, day = 4) => new Date(2026, 11, day, h, m, 0, 0);
+
+// ---------------------------------------------------------------- parsing
+
+test('parseHM accepts valid and rejects invalid values', () => {
+  assert.strictEqual(parseHM('09:30'), 570);
+  assert.strictEqual(parseHM('23:59'), 1439);
+  assert.strictEqual(parseHM('24:00'), null);
+  assert.strictEqual(parseHM('9:5'), null);
+  assert.strictEqual(parseHM('abc'), null);
+  assert.strictEqual(parseHM(null), null);
+});
+
+// ---------------------------------------------------------------- bounds
+
+test('slotBounds respects start/end within a day', () => {
+  const b = slotBounds({ start: '09:00', end: '10:00' }, at(9, 30));
+  assert.strictEqual(b.start.getHours(), 9);
+  assert.strictEqual(b.end.getHours(), 10);
+  assert.strictEqual(b.point, false);
+});
+
+test('slotBounds treats end <= start as a point reminder (no cross-day)', () => {
+  const b = slotBounds({ start: '09:00', end: '08:30' }, at(9, 0));
+  assert.strictEqual(b.point, true);
+  assert.strictEqual(b.end.getTime() - b.start.getTime(), 10 * 60 * 1000);
+});
+
+test('normalizeSlot clears an end that is not after the start', () => {
+  assert.deepStrictEqual(normalizeSlot({ start: '09:00', end: '08:30' }), {
+    start: '09:00',
+    end: null,
+  });
+  assert.deepStrictEqual(normalizeSlot({ start: '09:00', end: '10:00' }), {
+    start: '09:00',
+    end: '10:00',
+  });
+});
+
+test('slotBounds gives point reminders a 10 minute window', () => {
+  const b = slotBounds({ start: '14:00' }, at(14, 0));
+  assert.strictEqual(b.point, true);
+  assert.strictEqual(b.end.getTime() - b.start.getTime(), 10 * 60 * 1000);
+});
+
+// ---------------------------------------------------------------- dnd
+
+test('isInDnd handles overnight ranges', () => {
+  const dnd = { enabled: true, start: '22:00', end: '08:00' };
+  assert.strictEqual(isInDnd({ dnd }, at(23, 0)), true);
+  assert.strictEqual(isInDnd({ dnd }, at(7, 0)), true);
+  assert.strictEqual(isInDnd({ dnd }, at(12, 0)), false);
+  assert.strictEqual(isInDnd({ dnd: { ...dnd, enabled: false } }, at(23, 0)), false);
+});
+
+test('isInDnd handles same-day ranges', () => {
+  const dnd = { enabled: true, start: '12:00', end: '13:30' };
+  assert.strictEqual(isInDnd({ dnd }, at(12, 30)), true);
+  assert.strictEqual(isInDnd({ dnd }, at(13, 30)), false);
+});
+
+// ---------------------------------------------------------------- planning
+
+test('fires once when the window opens', () => {
+  const task = makeTask({ slot: { start: '09:00', end: '10:00' } });
+  const plan = planTick(makeData([task]), at(9, 0));
+  assert.strictEqual(plan.due.length, 1);
+  assert.strictEqual(plan.due[0].kind, 'fire');
+});
+
+test('does not fire before the window opens', () => {
+  const task = makeTask({ slot: { start: '09:00', end: '10:00' } });
+  const plan = planTick(makeData([task]), at(8, 59));
+  assert.strictEqual(plan.due.length, 0);
+});
+
+test('does not fire twice when repeats are disabled', () => {
+  const task = makeTask({
+    slot: { start: '09:00', end: '10:00' },
+    remind: { count: 1, lastAt: at(9, 0).toISOString(), snoozeUntil: null, attemptDate: null },
+  });
+  const plan = planTick(makeData([task]), at(9, 20));
+  assert.strictEqual(plan.due.length, 0);
+});
+
+test('repeats after the configured interval', () => {
+  const task = makeTask({
+    slot: { start: '09:00', end: '10:00' },
+    remind: { count: 1, lastAt: at(9, 0).toISOString(), snoozeUntil: null, attemptDate: null },
+  });
+  const settings = { repeatIntervalMin: 15, repeatLimit: 3 };
+  assert.strictEqual(planTick(makeData([task], settings), at(9, 10)).due.length, 0);
+  assert.strictEqual(planTick(makeData([task], settings), at(9, 16)).due.length, 1);
+});
+
+test('stops at the repeat limit', () => {
+  const task = makeTask({
+    slot: { start: '09:00', end: '10:00' },
+    remind: { count: 3, lastAt: at(9, 0).toISOString(), snoozeUntil: null, attemptDate: null },
+  });
+  const plan = planTick(makeData([task], { repeatIntervalMin: 5, repeatLimit: 3 }), at(9, 30));
+  assert.strictEqual(plan.due.length, 0);
+});
+
+test('snooze postpones and then fires', () => {
+  const task = makeTask({
+    slot: { start: '09:00', end: '10:00' },
+    remind: {
+      count: 1,
+      lastAt: at(9, 0).toISOString(),
+      snoozeUntil: at(9, 10).toISOString(),
+      attemptDate: null,
+    },
+  });
+  assert.strictEqual(planTick(makeData([task]), at(9, 5)).due.length, 0);
+  assert.strictEqual(planTick(makeData([task]), at(9, 10)).due.length, 1);
+});
+
+test('dnd suppresses instead of firing', () => {
+  const task = makeTask({ slot: { start: '23:00', end: '23:30' } });
+  const plan = planTick(
+    makeData([task], { dnd: { enabled: true, start: '22:00', end: '08:00' } }),
+    at(23, 5)
+  );
+  assert.strictEqual(plan.due.length, 1);
+  assert.strictEqual(plan.due[0].kind, 'suppress');
+});
+
+test('global pause suppresses', () => {
+  const task = makeTask({ slot: { start: '12:00', end: '13:00' } });
+  const plan = planTick(
+    makeData([task], { pausedUntil: at(14, 0).toISOString() }),
+    at(12, 30)
+  );
+  assert.strictEqual(plan.due[0].kind, 'suppress');
+});
+
+test('a 23:00–01:00 slot is a point reminder and never fires after midnight', () => {
+  const task = makeTask({ slot: { start: '23:00', end: '01:00' } });
+  const inside = planTick(makeData([task]), at(23, 5, 4));
+  assert.strictEqual(inside.due.length, 1);
+  const afterMidnight = planTick(makeData([task]), at(0, 30, 5));
+  assert.strictEqual(afterMidnight.due.length, 0);
+});
+
+test('reports a missed window that was never attempted', () => {
+  const task = makeTask({ slot: { start: '09:00', end: '10:00' } });
+  const plan = planTick(makeData([task]), at(11, 0));
+  assert.strictEqual(plan.missed.length, 1);
+});
+
+test('does not re-report a missed window on the same day', () => {
+  const task = makeTask({
+    slot: { start: '09:00', end: '10:00' },
+    remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: '2026-12-04' },
+  });
+  const plan = planTick(makeData([task]), at(11, 0));
+  assert.strictEqual(plan.missed.length, 0);
+});
+
+test('completed tasks are ignored', () => {
+  const task = makeTask({ done: true, slot: { start: '09:00', end: '10:00' } });
+  const plan = planTick(makeData([task]), at(9, 5));
+  assert.strictEqual(plan.due.length, 0);
+  assert.strictEqual(plan.missed.length, 0);
+});
+
+// ---------------------------------------------------------------- rollover
+
+test('rollover archives finished work and carries the rest', () => {
+  const data = makeData([
+    makeTask({ title: 'done-a', done: true, doneAt: at(9, 0, 3).toISOString() }),
+    makeTask({ title: 'done-b', done: true, doneAt: at(10, 0, 3).toISOString() }),
+    makeTask({ title: 'open-a' }),
+  ]);
+  data.lastArchivedDate = '2026-12-03';
+
+  const result = applyRollover(data, at(0, 5, 4));
+  assert.strictEqual(result.changed, true);
+  assert.strictEqual(result.archived, 2);
+  assert.strictEqual(result.carried, 1);
+  assert.strictEqual(data.tasks.length, 1);
+  assert.strictEqual(data.tasks[0].title, 'open-a');
+  assert.strictEqual(data.tasks[0].carriedDays, 1);
+  assert.strictEqual(data.history.length, 1);
+  assert.strictEqual(data.history[0].date, '2026-12-03');
+  assert.strictEqual(data.history[0].done, 2);
+  assert.strictEqual(data.history[0].total, 3);
+  assert.strictEqual(data.lastArchivedDate, '2026-12-04');
+});
+
+test('rollover resets reminder state on carried tasks', () => {
+  const data = makeData([
+    makeTask({
+      title: 'open',
+      remind: { count: 2, lastAt: at(9, 0, 3).toISOString(), snoozeUntil: null, attemptDate: '2026-12-03' },
+    }),
+  ]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  assert.strictEqual(data.tasks[0].remind.count, 0);
+  assert.strictEqual(data.tasks[0].remind.lastAt, null);
+});
+
+test('rollover is a no-op within the same day', () => {
+  const data = makeData([makeTask({ title: 'x' })]);
+  const result = applyRollover(data, at(12, 0, 4));
+  assert.strictEqual(result.changed, false);
+});
+
+// ---------------------------------------------------------------- store
+
+test('store round-trips tasks', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-store-'));
+  const store = new Store(dir);
+  store.load();
+  store.data.tasks.push(makeTask({ title: '买咖啡豆' }));
+  store.save();
+
+  const again = new Store(dir);
+  again.load();
+  assert.strictEqual(again.data.tasks.length, 1);
+  assert.strictEqual(again.data.tasks[0].title, '买咖啡豆');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('store falls back to the previous file when data.json is corrupt', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-recover-'));
+  const store = new Store(dir);
+  store.load();
+  store.data.tasks.push(makeTask({ title: '第一版' }));
+  store.save();
+  store.data.tasks.push(makeTask({ title: '第二版' }));
+  store.save();
+
+  fs.writeFileSync(path.join(dir, 'data.json'), '{ this is not json', 'utf8');
+
+  const again = new Store(dir);
+  const result = again.load();
+  assert.strictEqual(result.recoveredFrom, 'data.prev.json');
+  assert.strictEqual(again.data.tasks.length, 1);
+  assert.strictEqual(again.data.tasks[0].title, '第一版');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('store drops malformed tasks but keeps valid ones', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-migrate-'));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'data.json'),
+    JSON.stringify({
+      tasks: [{ title: 'good' }, { title: '   ' }, null, { title: 'also good', slot: { start: '25:00' } }],
+      settings: { sound: false },
+    }),
+    'utf8'
+  );
+  const store = new Store(dir);
+  store.load();
+  assert.strictEqual(store.data.tasks.length, 2);
+  assert.strictEqual(store.data.tasks[1].slot, null);
+  assert.strictEqual(store.data.settings.sound, false);
+  assert.strictEqual(store.data.settings.repeatLimit, 3);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+console.log(`\n${passed} checks passed${process.exitCode ? ' (with failures)' : ''}`);

@@ -1,0 +1,22 @@
+{
+  "name": "daily-sticky",
+  "version": "1.0.0",
+  "description": "DailySticky - a lightweight sticky note task list for Windows",
+  "main": "src/main/main.js",
+  "author": "DailySticky",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "electron .",
+    "check": "node scripts/check.js",
+    "test:core": "node test/core.test.js",
+    "test:renderer": "electron test/renderer/main.js",
+    "test": "node scripts/check.js && node test/core.test.js && electron test/renderer/main.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "33.2.0",
+    "electron-builder": "25.1.8"
+  }
+}

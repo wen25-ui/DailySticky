@@ -1,0 +1,15 @@
+node_modules/
+dist/
+release/
+.smoke-data/
+.demo-data/
+.e2e-data/
+.miss-data/
+.roll-data/
+.install-test/
+.install-test-data/
+*.log
+shot-*.png
+crop-*.png
+smoke.png
+verify.png

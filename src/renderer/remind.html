@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <title>DailySticky 提醒</title>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/remind.css" />
+  </head>
+  <body class="remind-body">
+    <div class="toast" id="toast">
+      <div class="toast-head">
+        <span class="toast-dot" id="dot"></span>
+        <span class="toast-label" id="label">提醒</span>
+        <span class="toast-time" id="time"></span>
+      </div>
+      <div class="toast-hint" id="keyHint">Enter 完成 · S 稍后 · Esc 关闭</div>
+      <div class="toast-title" id="title"></div>
+      <div class="toast-sub" id="sub"></div>
+      <div class="toast-actions" id="actions"></div>
+    </div>
+    <script src="js/remind.js"></script>
+  </body>
+</html>

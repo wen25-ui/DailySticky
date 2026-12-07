@@ -1,0 +1,145 @@
+.remind-body {
+  padding: 14px;
+  align-items: stretch;
+}
+
+.toast {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 10px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  animation: toastIn 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+  overflow: hidden;
+}
+
+.toast-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.toast-dot.warn {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px rgba(207, 91, 78, 0.16);
+  animation: none;
+}
+
+.toast-label {
+  letter-spacing: 0.04em;
+}
+
+.toast-time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.toast-hint {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+  opacity: 0.6;
+  margin-top: 2px;
+  letter-spacing: 0.02em;
+  transition: opacity 0.15s ease;
+}
+
+.toast:hover .toast-hint {
+  opacity: 1;
+}
+
+.toast-title {
+  font-size: var(--fs-toast);
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.toast-sub {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  line-height: 1.4;
+  min-height: 15px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.toast-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.toast-actions button {
+  flex: 1;
+  height: 30px;
+  border-radius: 8px;
+  font-size: var(--fs-body);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.toast-actions button:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.toast-actions button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.toast-actions button.primary:hover {
+  filter: brightness(1.04);
+}
+
+.toast-actions button.ghost {
+  background: transparent;
+  flex: 0 0 62px;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(240, 178, 62, 0.1);
+  }
+}

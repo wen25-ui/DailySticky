@@ -1,0 +1,37 @@
+appId: com.dailysticky.app
+productName: DailySticky
+copyright: Copyright © 2026 DailySticky
+directories:
+  output: dist
+  buildResources: assets
+files:
+  - "src/**/*"
+  - "assets/**/*"
+  - "!assets/installer.nsh"
+  - "package.json"
+asar: true
+publish: null
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: assets/icon.ico
+  requestedExecutionLevel: asInvoker
+  artifactName: DailySticky.${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: DailySticky
+  deleteAppDataOnUninstall: false
+  include: assets/installer.nsh
+  artifactName: DailySticky.Setup.${version}.exe
+portable:
+  artifactName: DailySticky.${version}.portable.exe
+  requestExecutionLevel: user

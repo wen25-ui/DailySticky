@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <title>DailySticky</title>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/sticky.css" />
+  </head>
+  <body>
+    <div class="card" id="card">
+      <header class="titlebar">
+        <div class="drag-zone">
+          <span class="day" id="dayLabel">今天</span>
+          <span class="progress" id="progressLabel">0 / 0</span>
+        </div>
+        <div class="toolbar">
+          <button class="icon-btn" id="btnPin" title="取消置顶"></button>
+          <button class="icon-btn" id="btnHistory" title="每日记录"></button>
+          <button class="icon-btn" id="btnSettings" title="设置"></button>
+          <button class="icon-btn" id="btnHide" title="收起到托盘"></button>
+        </div>
+      </header>
+
+      <div class="banner" id="carriedBanner" hidden>
+        <span id="carriedText">昨天还有任务未完成</span>
+        <button class="link-btn" id="btnCarried">整理</button>
+      </div>
+
+      <div class="banner info" id="shortcutBanner" hidden>
+        <span>要在桌面放一个快捷方式吗？</span>
+        <button class="link-btn" id="btnMakeShortcut">创建</button>
+        <button class="link-btn subtle" id="btnSkipShortcut">不用了</button>
+      </div>
+
+      <div class="composer">
+        <input
+          id="taskInput"
+          class="task-input"
+          type="text"
+          placeholder="添加一项任务，回车确认"
+          maxlength="120"
+          autocomplete="off"
+        />
+        <button class="icon-btn" id="btnSlotToggle" title="设置时间提醒"></button>
+        <button class="icon-btn primary" id="btnAdd" title="添加"></button>
+      </div>
+
+      <div class="slot-editor" id="slotEditor" hidden>
+        <input type="time" id="newSlotStart" value="09:00" />
+        <span class="dash">–</span>
+        <input type="time" id="newSlotEnd" value="09:30" />
+        <button class="link-btn" id="btnSlotClear">清除</button>
+        <span class="slot-error" id="newSlotError" hidden>结束时间需晚于开始时间</span>
+      </div>
+
+      <div class="list-wrap" id="listWrap">
+        <ul class="task-list" id="taskList"></ul>
+        <div class="empty" id="emptyHint">
+          <div class="empty-title">今天还没有任务</div>
+          <div class="empty-sub">在上面输入框敲回车就能添加</div>
+        </div>
+      </div>
+
+      <section class="done-block" id="doneBlock" hidden>
+        <button class="done-head" id="doneHead">
+          <span class="icon" id="doneIcon"></span>
+          <span id="doneLabel">今日已完成 0</span>
+          <span class="chev" id="doneChev">▾</span>
+        </button>
+        <ul class="task-list done-list" id="doneList" hidden></ul>
+      </section>
+
+      <div class="undo-bar" id="undoBar" hidden>
+        <span id="undoText">已移除</span>
+        <button class="link-btn" id="btnUndo">撤销</button>
+        <span class="undo-hint" id="undoHint">5 秒</span>
+      </div>
+
+      <div class="toast-line" id="toastLine" hidden></div>
+
+      <footer class="footer">
+        <span id="footerHint">Alt+Q 呼出 · 双击标题可编辑</span>
+        <span id="pauseHint" hidden>提醒已暂停</span>
+      </footer>
+
+      <section class="sheet" id="settingsSheet" hidden></section>
+      <section class="sheet" id="historySheet" hidden></section>
+      <section class="sheet" id="carriedSheet" hidden></section>
+    </div>
+
+    <script src="js/core.js"></script>
+    <script src="js/rows.js"></script>
+    <script src="js/tasks.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/panels.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
