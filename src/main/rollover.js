@@ -2,6 +2,69 @@
 
 const { todayStr } = require('./store');
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 日期加减：YYYY-MM-DD 进、YYYY-MM-DD 出。
+ * 只做本地日历运算（new Date(y, m-1, d) + getDate/setDate），不经过 UTC，
+ * 避免在 00:00 附近因时区换算落到前一天/后一天。
+ */
+function shiftDate(dateStr, days) {
+  const text = String(dateStr || '');
+  if (!DATE_RE.test(text)) return null;
+  const [y, m, d] = text.split('-').map(Number);
+  const base = new Date(y, m - 1, d);
+  base.setDate(base.getDate() + Number(days || 0));
+  return todayStr(base);
+}
+
+/**
+ * 把一批被顺延的任务归档到各自来源日期的 history 条目。
+ * 来源日期 = task.carriedFrom（首次顺延时写入），缺失 / 非法 / 晚于今天时
+ * 回退为"今天减 1 天"。一次批量归档跨多个来源日期时按日期分组写多条。
+ * 纯数据操作（原地修改 data），不碰 Electron / fs。
+ * 返回 { dates: [...], archived: n }。
+ */
+function archiveCarriedTasks(data, tasks, fallbackDate) {
+  if (!data) return { dates: [], archived: 0 };
+  if (!Array.isArray(data.history)) data.history = [];
+
+  const yesterday = shiftDate(fallbackDate, -1);
+  const groups = new Map();
+
+  for (const task of Array.isArray(tasks) ? tasks : []) {
+    if (!task) continue;
+    let date = task.carriedFrom;
+    // 脏数据（缺字段 / 格式不对 / 未来日期）一律落到"今天减 1 天"
+    if (!DATE_RE.test(String(date || '')) || date > fallbackDate) date = yesterday;
+    if (!groups.has(date)) groups.set(date, []);
+    groups.get(date).push(task);
+  }
+
+  const dates = [];
+  let archived = 0;
+  for (const [date, list] of groups) {
+    let entry = data.history.find((h) => h && h.date === date);
+    if (!entry) {
+      entry = { date, total: 0, done: 0, items: [] };
+      data.history.push(entry);
+    }
+    for (const task of list) {
+      entry.items.push({ title: task.title, doneAt: null, archived: true });
+      archived += 1;
+    }
+    // total = 当天计划数（已完成 + 未完成归档）；done 只增不减，绝不清零
+    const done = entry.items.filter((item) => !item.archived).length;
+    const archivedCount = entry.items.filter((item) => item.archived).length;
+    entry.done = Math.max(Number(entry.done) || 0, done);
+    entry.total = Math.max(Number(entry.total) || 0, entry.done + archivedCount);
+    dates.push(date);
+  }
+
+  data.history.sort((a, b) => (a.date < b.date ? 1 : -1));
+  return { dates, archived };
+}
+
 /**
  * Moves finished tasks into history and pushes unfinished ones to today.
  * Non-blocking: unfinished tasks are carried over silently, the UI surfaces
@@ -34,6 +97,7 @@ function applyRollover(data, now = new Date()) {
     ...task,
     carriedDays: (task.carriedDays || 0) + 1,
     carriedReviewed: false,
+    carriedFrom: task.carriedFrom || archiveDate,
     remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null },
   }));
 
@@ -49,4 +113,4 @@ function applyRollover(data, now = new Date()) {
   };
 }
 
-module.exports = { applyRollover };
+module.exports = { shiftDate, archiveCarriedTasks, applyRollover };

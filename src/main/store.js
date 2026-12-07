@@ -84,6 +84,8 @@ function normalizeTask(t) {
     },
     carriedDays: Number.isFinite(t.carriedDays) ? t.carriedDays : 0,
     carriedReviewed: Boolean(t.carriedReviewed),
+    // 任务原本所属的那一天（首次顺延时写入），归档时用它定位历史条目
+    carriedFrom: /^\d{4}-\d{2}-\d{2}$/.test(String(t.carriedFrom || '')) ? t.carriedFrom : null,
   };
 }
 

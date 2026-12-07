@@ -13,7 +13,7 @@ const path = require('node:path');
 
 const { Store, normalizeSlot } = require('../src/main/store');
 const { planTick, slotBounds, isInDnd, parseHM } = require('../src/main/scheduler');
-const { applyRollover } = require('../src/main/rollover');
+const { applyRollover, shiftDate, archiveCarriedTasks } = require('../src/main/rollover');
 
 let passed = 0;
 function test(name, fn) {
@@ -279,6 +279,86 @@ test('rollover is a no-op within the same day', () => {
   const data = makeData([makeTask({ title: 'x' })]);
   const result = applyRollover(data, at(12, 0, 4));
   assert.strictEqual(result.changed, false);
+});
+
+// ---------------------------------------------------------------- A1 归档日期
+
+test('A1: shiftDate 只做本地日历运算', () => {
+  assert.strictEqual(shiftDate('2026-12-04', -1), '2026-12-03');
+  assert.strictEqual(shiftDate('2026-03-01', -1), '2026-02-28');
+  assert.strictEqual(shiftDate('2026-01-01', -1), '2025-12-31');
+  assert.strictEqual(shiftDate('bad-value', -1), null);
+});
+
+test('A1: 归档按 carriedFrom 写回来源日期，且不清零已有完成数', () => {
+  const data = makeData([makeTask({ title: 'open' })]);
+  data.lastArchivedDate = '2026-12-03';
+  data.history.push({
+    date: '2026-12-03',
+    total: 1,
+    done: 1,
+    items: [{ title: 'done', doneAt: at(9, 0, 3).toISOString(), archived: false }],
+  });
+
+  applyRollover(data, at(0, 5, 4));
+  assert.strictEqual(data.tasks[0].carriedFrom, '2026-12-03');
+
+  const result = archiveCarriedTasks(data, data.tasks, '2026-12-04');
+  assert.deepStrictEqual(result, { dates: ['2026-12-03'], archived: 1 });
+
+  const entry = data.history.find((h) => h.date === '2026-12-03');
+  assert.strictEqual(entry.done, 1);
+  assert.strictEqual(entry.total, 2);
+  assert.strictEqual(entry.items.filter((i) => i.archived).length, 1);
+  // 不在"今天"新建 done === 0 的空记录
+  assert.strictEqual(data.history.filter((h) => h.date === '2026-12-04').length, 0);
+});
+
+test('A1: 批量归档跨来源日期时分组生成多条记录', () => {
+  const data = makeData([]);
+  const tasks = [
+    makeTask({ title: 'a', carriedDays: 2, carriedFrom: '2026-12-02' }),
+    makeTask({ title: 'b', carriedDays: 1, carriedFrom: '2026-12-03' }),
+  ];
+  const result = archiveCarriedTasks(data, tasks, '2026-12-04');
+  assert.deepStrictEqual(result, { dates: ['2026-12-02', '2026-12-03'], archived: 2 });
+  assert.strictEqual(data.history.length, 2);
+  // history 始终按日期倒序
+  assert.deepStrictEqual(
+    data.history.map((h) => h.date),
+    ['2026-12-03', '2026-12-02']
+  );
+  assert.strictEqual(data.history[0].total, 1);
+});
+
+test('A1: 旧任务没有 carriedFrom 时归档到"今天减 1 天"', () => {
+  const data = makeData([]);
+  const result = archiveCarriedTasks(data, [makeTask({ title: 'old' })], '2026-12-04');
+  assert.deepStrictEqual(result, { dates: ['2026-12-03'], archived: 1 });
+  assert.strictEqual(data.history[0].date, '2026-12-03');
+});
+
+test('A1: carriedFrom 晚于今天时按脏数据清洗到昨天', () => {
+  const data = makeData([]);
+  const result = archiveCarriedTasks(
+    data,
+    [makeTask({ title: 'future', carriedFrom: '2026-12-09' })],
+    '2026-12-04'
+  );
+  assert.deepStrictEqual(result, { dates: ['2026-12-03'], archived: 1 });
+});
+
+test('A1: 旧 data.json 缺 carriedFrom 时 normalize 为 null', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-carriedfrom-'));
+  fs.writeFileSync(
+    path.join(dir, 'data.json'),
+    JSON.stringify({ tasks: [{ title: 'old' }] }),
+    'utf8'
+  );
+  const store = new Store(dir);
+  store.load();
+  assert.strictEqual(store.data.tasks[0].carriedFrom, null);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 // ---------------------------------------------------------------- store

@@ -16,7 +16,7 @@ const {
 
 const { Store, todayStr, nowIso, migrate } = require('./store');
 const { planTick } = require('./scheduler');
-const { applyRollover } = require('./rollover');
+const { applyRollover, archiveCarriedTasks } = require('./rollover');
 const { createMainWindow, createRemindWindow, placeRemindWindow, ASSETS } = require('./window');
 
 app.setName('DailySticky');
@@ -714,16 +714,8 @@ function setupIpc() {
       task.carriedReviewed = true;
       task.carriedDays = 0;
     } else if (action === 'archive') {
-      const date = data.lastArchivedDate || todayStr();
-      let entry = data.history.find((h) => h.date === date);
-      if (!entry) {
-        entry = { date, total: 0, done: 0, items: [] };
-        data.history.push(entry);
-      }
-      entry.items.push({ title: task.title, doneAt: null, archived: true });
-      entry.total = entry.items.length;
-      entry.done = entry.items.filter((i) => !i.archived).length;
-      data.history.sort((a, b) => (a.date < b.date ? 1 : -1));
+      // 记入任务来源日期（carriedFrom），不是"今天"
+      archiveCarriedTasks(data, [task], todayStr());
       data.tasks = data.tasks.filter((t) => t.id !== task.id);
     } else if (action === 'delete') {
       data.tasks = data.tasks.filter((t) => t.id !== task.id);
@@ -737,22 +729,12 @@ function setupIpc() {
   ipcMain.handle('carried:archiveAll', () => {
     const carried = data.tasks.filter((t) => !t.done && t.carriedDays > 0);
     if (carried.length === 0) return ok({ archived: 0 });
-    const date = data.lastArchivedDate || todayStr();
-    let entry = data.history.find((h) => h.date === date);
-    if (!entry) {
-      entry = { date, total: 0, done: 0, items: [] };
-      data.history.push(entry);
-    }
-    for (const task of carried) {
-      entry.items.push({ title: task.title, doneAt: null, archived: true });
-    }
-    entry.total = entry.items.length;
-    entry.done = entry.items.filter((item) => !item.archived).length;
-    data.history.sort((a, b) => (a.date < b.date ? 1 : -1));
+    // 一批任务可能来自不同日期：按 carriedFrom 分组写多条记录
+    const { archived } = archiveCarriedTasks(data, carried, todayStr());
     const ids = new Set(carried.map((task) => task.id));
     data.tasks = data.tasks.filter((task) => !ids.has(task.id));
     save();
-    return ok({ archived: carried.length });
+    return ok({ archived });
   });
 
   ipcMain.handle('history:detail', (_e, date) => {
