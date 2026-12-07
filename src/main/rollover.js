@@ -96,7 +96,8 @@ function applyRollover(data, now = new Date()) {
   data.tasks = undone.map((task) => ({
     ...task,
     carriedDays: (task.carriedDays || 0) + 1,
-    carriedReviewed: false,
+    // 同一批只提示一次：首次顺延（0 → 1 天）为未复核，之后自动视为已复核
+    carriedReviewed: (task.carriedDays || 0) > 0,
     carriedFrom: task.carriedFrom || archiveDate,
     remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null },
   }));
@@ -113,4 +114,14 @@ function applyRollover(data, now = new Date()) {
   };
 }
 
-module.exports = { shiftDate, archiveCarriedTasks, applyRollover };
+/**
+ * 仍在等待用户处理的顺延任务数（顶部横幅的唯一数据源）。
+ * 只看"未完成 + 顺延过 + 未复核"，与整理页的 carriedDays > 0 过滤分开。
+ */
+function countUnreviewedCarried(tasks) {
+  return (Array.isArray(tasks) ? tasks : []).filter(
+    (task) => task && !task.done && (task.carriedDays || 0) > 0 && !task.carriedReviewed
+  ).length;
+}
+
+module.exports = { shiftDate, archiveCarriedTasks, applyRollover, countUnreviewedCarried };

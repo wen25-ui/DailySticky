@@ -13,7 +13,12 @@ const path = require('node:path');
 
 const { Store, normalizeSlot } = require('../src/main/store');
 const { planTick, slotBounds, isInDnd, parseHM } = require('../src/main/scheduler');
-const { applyRollover, shiftDate, archiveCarriedTasks } = require('../src/main/rollover');
+const {
+  applyRollover,
+  shiftDate,
+  archiveCarriedTasks,
+  countUnreviewedCarried,
+} = require('../src/main/rollover');
 
 let passed = 0;
 function test(name, fn) {
@@ -359,6 +364,58 @@ test('A1: 旧 data.json 缺 carriedFrom 时 normalize 为 null', () => {
   store.load();
   assert.strictEqual(store.data.tasks[0].carriedFrom, null);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// ---------------------------------------------------------------- A3 顺延提示
+
+test('A3: 第一次顺延出现横幅，carriedFrom 记为来源日期', () => {
+  const data = makeData([makeTask({ title: 'open' })]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  const [task] = data.tasks;
+  assert.strictEqual(task.carriedDays, 1);
+  assert.strictEqual(task.carriedReviewed, false);
+  assert.strictEqual(task.carriedFrom, '2026-12-03');
+  assert.strictEqual(countUnreviewedCarried(data.tasks), 1);
+});
+
+test('A3: 第二天再次顺延不再提示，carriedDays 累加、carriedFrom 不变', () => {
+  const data = makeData([makeTask({ title: 'open' })]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  applyRollover(data, at(0, 5, 5));
+  const [task] = data.tasks;
+  assert.strictEqual(task.carriedDays, 2);
+  assert.strictEqual(task.carriedReviewed, true);
+  assert.strictEqual(task.carriedFrom, '2026-12-03');
+  assert.strictEqual(countUnreviewedCarried(data.tasks), 0);
+});
+
+test('A3: 第三天仍然不提示', () => {
+  const data = makeData([makeTask({ title: 'open' })]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  applyRollover(data, at(0, 5, 5));
+  applyRollover(data, at(0, 5, 6));
+  assert.strictEqual(data.tasks[0].carriedDays, 3);
+  assert.strictEqual(data.tasks[0].carriedReviewed, true);
+  assert.strictEqual(countUnreviewedCarried(data.tasks), 0);
+});
+
+test('A3: 用户点过"顺延"后再跨天也不提示', () => {
+  const data = makeData([
+    makeTask({ title: 'open', carriedDays: 1, carriedReviewed: true, carriedFrom: '2026-12-03' }),
+  ]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  assert.strictEqual(data.tasks[0].carriedDays, 2);
+  assert.strictEqual(data.tasks[0].carriedReviewed, true);
+  assert.strictEqual(countUnreviewedCarried(data.tasks), 0);
+});
+
+test('A3: 已完成的任务不计入横幅', () => {
+  const data = makeData([makeTask({ title: 'done', done: true, carriedDays: 2 })]);
+  assert.strictEqual(countUnreviewedCarried(data.tasks), 0);
 });
 
 // ---------------------------------------------------------------- store

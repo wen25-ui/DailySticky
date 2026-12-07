@@ -16,7 +16,7 @@ const {
 
 const { Store, todayStr, nowIso, migrate } = require('./store');
 const { planTick } = require('./scheduler');
-const { applyRollover, archiveCarriedTasks } = require('./rollover');
+const { applyRollover, archiveCarriedTasks, countUnreviewedCarried } = require('./rollover');
 const { createMainWindow, createRemindWindow, placeRemindWindow, ASSETS } = require('./window');
 
 app.setName('DailySticky');
@@ -85,8 +85,7 @@ function publicState() {
     settings: data.settings,
     history: data.history.map((h) => ({ date: h.date, total: h.total, done: h.done })),
     window: data.window,
-    carriedCount: tasks.filter((t) => !t.done && t.carriedDays > 0 && !t.carriedReviewed)
-      .length,
+    carriedCount: countUnreviewedCarried(tasks),
     version: app.getVersion(),
     hotkeyOk,
     dataDir: store ? store.dir : '',
@@ -711,8 +710,8 @@ function setupIpc() {
     if (!task) return fail('task not found');
     const action = payload.action;
     if (action === 'keep') {
+      // 顺延 = 已复核这一批：只标记，保留 carriedDays / carriedFrom（A1 依赖后者）
       task.carriedReviewed = true;
-      task.carriedDays = 0;
     } else if (action === 'archive') {
       // 记入任务来源日期（carriedFrom），不是"今天"
       archiveCarriedTasks(data, [task], todayStr());
