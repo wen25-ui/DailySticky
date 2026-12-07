@@ -30,8 +30,11 @@ pnpm run dist         # 打包出安装版 + 绿色版 exe
 > （pnpm 10 用 `onlyBuiltDependencies`，pnpm 11+ 用 `allowBuilds`，两种写法都已保留）。
 >
 > `pnpm run dev` 使用独立开发 profile（`%APPDATA%\DailySticky\dev\`）：不会读写安装版的真实数据，
-> 也不会被安装版的单实例锁挡住，两个版本可以同时运行。默认热键 `Ctrl+Alt+Q` 会先被安装版占用，
-> 开发版随后会自动回退到备用热键（可在开发版设置里改回）。
+> 也不会被安装版的单实例锁挡住，两个版本可以同时运行。同时运行时只有一个能拿到 `Ctrl+Alt+Q`，
+> 另一个会自动回退到备用热键（可在各自设置里改回）。
+>
+> 首次 `pnpm run dist` 会从 npmmirror 下载 Electron 与 NSIS。Windows 未开启开发者模式时，
+> electron-builder 解压 winCodeSign 会因 macOS 符号链接权限失败；处理办法见 `接管报告.md`。
 
 ## 打包产物
 

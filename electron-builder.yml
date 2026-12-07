@@ -11,6 +11,9 @@ files:
   - "package.json"
 asar: true
 publish: null
+# 国内从 GitHub 下 Electron 包经常卡死，统一走 npmmirror（与 .npmrc 保持一致）
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
 win:
   target:
     - target: nsis
