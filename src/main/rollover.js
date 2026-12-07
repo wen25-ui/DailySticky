@@ -50,7 +50,12 @@ function archiveCarriedTasks(data, tasks, fallbackDate) {
       data.history.push(entry);
     }
     for (const task of list) {
-      entry.items.push({ title: task.title, doneAt: null, archived: true });
+      entry.items.push({
+        title: task.title,
+        doneAt: null,
+        archived: true,
+        note: task.note || '',
+      });
       archived += 1;
     }
     // total = 当天计划数（已完成 + 未完成归档）；done 只增不减，绝不清零
@@ -87,7 +92,12 @@ function applyRollover(data, now = new Date()) {
       data.history.push(entry);
     }
     for (const task of done) {
-      entry.items.push({ title: task.title, doneAt: task.doneAt || null, archived: false });
+      entry.items.push({
+        title: task.title,
+        doneAt: task.doneAt || null,
+        archived: false,
+        note: task.note || '',
+      });
     }
     entry.done = entry.items.filter((i) => !i.archived).length;
     entry.total = Math.max(entry.total || 0, entry.done + undone.length);

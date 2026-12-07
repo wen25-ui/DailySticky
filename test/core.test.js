@@ -11,7 +11,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { Store, normalizeSlot } = require('../src/main/store');
+const {
+  Store,
+  normalizeSlot,
+  normalizeTask,
+  normalizeHistory,
+  historyToCsv,
+  historyToMarkdown,
+} = require('../src/main/store');
 const { planTick, applyTickPlan, slotBounds, isInDnd, parseHM } = require('../src/main/scheduler');
 const {
   applyRollover,
@@ -522,6 +529,98 @@ test('A3: 用户点过"顺延"后再跨天也不提示', () => {
 test('A3: 已完成的任务不计入横幅', () => {
   const data = makeData([makeTask({ title: 'done', done: true, carriedDays: 2 })]);
   assert.strictEqual(countUnreviewedCarried(data.tasks), 0);
+});
+
+// ---------------------------------------------------------------- P5 任务备注
+
+test('P5: normalizeTask 补空备注、保留换行、超长截断', () => {
+  assert.strictEqual(normalizeTask({ title: 'a' }).note, '');
+  assert.strictEqual(normalizeTask({ title: 'b', note: '第一行\n第二行' }).note, '第一行\n第二行');
+  assert.strictEqual(normalizeTask({ title: 'c', note: 'x'.repeat(600) }).note.length, 500);
+  assert.strictEqual(normalizeTask({ title: 'd', note: 123 }).note, '');
+});
+
+test('P5: normalizeHistory 给旧条目补空备注、保留新条目备注', () => {
+  const entry = normalizeHistory({
+    date: '2026-12-03',
+    items: [{ title: '旧的' }, { title: '新的', note: '带上去年的数据' }],
+  });
+  assert.strictEqual(entry.items[0].note, '');
+  assert.strictEqual(entry.items[1].note, '带上去年的数据');
+});
+
+test('P5: 顺延后任务备注不丢', () => {
+  const data = makeData([makeTask({ title: 'open', note: '带上去年的数据' })]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  assert.strictEqual(data.tasks[0].note, '带上去年的数据');
+});
+
+test('P5: 归档写回备注（空备注写空字符串）', () => {
+  const data = makeData([]);
+  archiveCarriedTasks(
+    data,
+    [
+      makeTask({ title: 'a', note: '归档备注', carriedFrom: '2026-12-03' }),
+      makeTask({ title: 'b', carriedFrom: '2026-12-03' }),
+    ],
+    '2026-12-04'
+  );
+  const entry = data.history.find((h) => h.date === '2026-12-03');
+  assert.strictEqual(entry.items[0].note, '归档备注');
+  assert.strictEqual(entry.items[1].note, '');
+});
+
+test('P5: rollover 归档已完成任务时带上备注', () => {
+  const data = makeData([
+    makeTask({
+      title: 'done',
+      done: true,
+      doneAt: at(9, 0, 3).toISOString(),
+      note: '完成备注',
+    }),
+  ]);
+  data.lastArchivedDate = '2026-12-03';
+  applyRollover(data, at(0, 5, 4));
+  assert.strictEqual(data.history[0].items[0].note, '完成备注');
+});
+
+test('P5: CSV 恒带备注列，多行备注压成 " / "', () => {
+  const csv = historyToCsv([
+    {
+      date: '2026-12-03',
+      total: 2,
+      done: 1,
+      items: [
+        { title: '写周报', doneAt: null, archived: false, note: '第一行\n第二行' },
+        { title: '没备注', doneAt: null, archived: true, note: '' },
+      ],
+    },
+  ]);
+  const lines = csv.split('\r\n');
+  assert.strictEqual(lines[0], '"日期","任务","状态","完成时间","备注"');
+  assert.strictEqual(lines[1], '"2026-12-03","写周报","已完成","","第一行 / 第二行"');
+  assert.strictEqual(lines[2], '"2026-12-03","没备注","未完成归档","",""');
+});
+
+test('P5: Markdown 多行备注逐行加引用', () => {
+  const md = historyToMarkdown([
+    {
+      date: '2026-12-03',
+      total: 1,
+      done: 1,
+      items: [
+        {
+          title: '写周报',
+          doneAt: '2026-12-03T02:20:00.000Z',
+          archived: false,
+          note: '带上去年的数据\n找组长要模板',
+        },
+      ],
+    },
+  ]);
+  assert.ok(md.includes('- [x] 写周报  _'));
+  assert.ok(md.includes('\r\n  > 带上去年的数据\r\n  > 找组长要模板\r\n'));
 });
 
 // ---------------------------------------------------------------- store

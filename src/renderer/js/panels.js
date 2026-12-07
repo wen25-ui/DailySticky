@@ -135,7 +135,31 @@
             );
             const title = el('span', null, line.title);
             node.append(time, title);
+
+            let noteBlock = null;
+            if (line.note) {
+              const noteBtn = el('button', 'history-note-btn');
+              noteBtn.innerHTML = window.DS.svg('note');
+              noteBtn.title = '查看备注';
+              noteBtn.setAttribute('aria-label', '查看备注');
+              noteBtn.setAttribute('aria-expanded', 'false');
+              noteBtn.addEventListener('click', () => {
+                if (!noteBlock) return;
+                noteBlock.hidden = !noteBlock.hidden;
+                noteBtn.setAttribute('aria-expanded', noteBlock.hidden ? 'false' : 'true');
+              });
+              node.appendChild(noteBtn);
+            }
+
             detail.appendChild(node);
+
+            if (line.note) {
+              // 只读：历史是快照，不提供编辑
+              noteBlock = el('div', 'history-note');
+              noteBlock.textContent = line.note;
+              noteBlock.hidden = true;
+              detail.appendChild(noteBlock);
+            }
           }
         }
         detail.hidden = false;

@@ -14,7 +14,14 @@ const {
   nativeImage,
 } = require('electron');
 
-const { Store, todayStr, nowIso, migrate } = require('./store');
+const {
+  Store,
+  todayStr,
+  nowIso,
+  migrate,
+  historyToCsv,
+  historyToMarkdown,
+} = require('./store');
 const { planTick, applyTickPlan } = require('./scheduler');
 const { applyRollover, archiveCarriedTasks, countUnreviewedCarried } = require('./rollover');
 const { createMainWindow, createRemindWindow, placeRemindWindow, ASSETS } = require('./window');
@@ -617,6 +624,7 @@ function setupIpc() {
       createdAt: nowIso(),
       doneAt: null,
       slot: payload.slot || null,
+      note: '',
       remind: { count: 0, lastAt: null, snoozeUntil: null, attemptDate: null, voidedDate: null },
       carriedDays: 0,
       carriedReviewed: false,
@@ -633,6 +641,10 @@ function setupIpc() {
       const title = patch.title.trim();
       if (!title) return fail('empty title');
       task.title = title;
+    }
+    if (typeof patch.note === 'string') {
+      // 备注：去首尾空白后按 UTF-16 截断到 500；不得重置 remind
+      task.note = patch.note.trim().slice(0, 500);
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'slot')) {
       task.slot = patch.slot;
@@ -753,36 +765,8 @@ function setupIpc() {
     });
     if (result.canceled || !result.filePath) return ok({ canceled: true });
 
-    let content;
-    if (md) {
-      const lines = ['# DailySticky 每日记录', ''];
-      for (const h of data.history) {
-        lines.push(`## ${h.date}  （完成 ${h.done} / 计划 ${h.total}）`, '');
-        for (const item of h.items) {
-          const time = item.doneAt
-            ? new Date(item.doneAt).toTimeString().slice(0, 5)
-            : '未完成归档';
-          lines.push(`- [${item.archived ? ' ' : 'x'}] ${item.title}  _${time}_`);
-        }
-        lines.push('');
-      }
-      content = lines.join('\r\n');
-    } else {
-      const rows = [['日期', '任务', '状态', '完成时间']];
-      for (const h of data.history) {
-        for (const item of h.items) {
-          rows.push([
-            h.date,
-            item.title,
-            item.archived ? '未完成归档' : '已完成',
-            item.doneAt ? new Date(item.doneAt).toLocaleString('zh-CN') : '',
-          ]);
-        }
-      }
-      content = rows
-        .map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-        .join('\r\n');
-    }
+    // 备注列 / 引用行的格式化放在 store.js 的纯函数里，便于单测
+    const content = md ? historyToMarkdown(data.history) : historyToCsv(data.history);
     fs.writeFileSync(result.filePath, '\ufeff' + content, 'utf8');
     return ok({ path: result.filePath });
   });

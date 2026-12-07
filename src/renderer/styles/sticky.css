@@ -301,6 +301,19 @@
   opacity: 1;
 }
 
+/* 备注按钮：有备注时常显（暗态），hover 时与其它行内按钮一起升到 1 */
+.task.has-note .note-btn {
+  opacity: 0.55;
+}
+
+.task.has-note:hover .note-btn {
+  opacity: 1;
+}
+
+.task.note-open .row-btn {
+  opacity: 1;
+}
+
 .slot-inline {
   display: flex;
   align-items: center;
@@ -309,6 +322,45 @@
   font-size: var(--fs-body);
   color: var(--muted);
   animation: fadeIn 0.15s ease;
+}
+
+/* 展开即编辑的备注块：与标题文字左对齐，3 行起、最多 6 行后内部滚动 */
+.note-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px 8px 30px;
+  animation: fadeIn 0.15s ease;
+}
+
+.note-inline textarea {
+  width: 100%;
+  min-height: calc(3 * 1.5em + 14px);
+  max-height: calc(6 * 1.5em + 14px);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.note-inline textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.note-hint {
+  padding-left: 2px;
+  font-size: var(--fs-micro);
+  color: var(--muted);
 }
 
 .slot-inline .mini-btn {
@@ -648,6 +700,50 @@
 .history-line.archived {
   color: var(--muted);
   text-decoration: line-through;
+}
+
+.history-note-btn {
+  flex: none;
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.history-note-btn:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.history-note-btn svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 记录页里的只读备注块 */
+.history-note {
+  margin: 2px 0 6px 24px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: calc(6 * 1.5em);
+  overflow-y: auto;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* carried */

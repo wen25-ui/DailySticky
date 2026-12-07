@@ -198,6 +198,186 @@
     );
   }
 
+  // ---------------------------------------------------------------- 7. P5 任务备注
+  {
+    window.DS.tasks.hideUndo();
+    await sleep(50);
+    const noteRow = (id) => document.querySelector(`#taskList .task[data-id="${id}"]`);
+
+    // 有备注的行：按钮常显，点开出现 textarea 并聚焦
+    const row1 = noteRow(1);
+    const btn1 = row1 ? row1.querySelector('.note-btn') : null;
+    check('P5：有备注的行带 has-note', Boolean(row1 && row1.classList.contains('has-note')), {
+      hasNote: row1 ? row1.classList.contains('has-note') : null,
+    });
+    check(
+      'P5：有备注时按钮非 hover 也常显（opacity .55）',
+      Boolean(btn1) && getComputedStyle(btn1).opacity === '0.55',
+      { opacity: btn1 ? getComputedStyle(btn1).opacity : null }
+    );
+    if (btn1) btn1.click();
+    await waitFor(() => document.querySelector('#taskList .note-inline textarea'));
+    await sleep(80);
+    let area = document.querySelector('#taskList .note-inline textarea');
+    check(
+      'P5：点开出现 textarea，值等于备注',
+      Boolean(area) && area.value === '带上去年的数据\n找组长要模板',
+      { value: area ? area.value : null }
+    );
+    check('P5：打开后 textarea 自动聚焦', document.activeElement === area, {
+      active: document.activeElement ? document.activeElement.tagName : null,
+    });
+
+    // 展开时不渲染备注按钮
+    check(
+      'P5：展开时该行不渲染备注按钮',
+      Boolean(noteRow(1)) && !noteRow(1).querySelector('.note-btn'),
+      { hasButton: Boolean(noteRow(1) && noteRow(1).querySelector('.note-btn')) }
+    );
+    check('P5：展开备注时该行禁止拖拽', Boolean(noteRow(1)) && noteRow(1).draggable === false, {
+      draggable: noteRow(1) ? noteRow(1).draggable : null,
+    });
+
+    // 广播不冲掉展开中的输入
+    const beforePush = area ? area.value : '';
+    window.__test.pushState();
+    await sleep(120);
+    const still = document.querySelector('#taskList .note-inline textarea');
+    check(
+      'P5：广播后 textarea 仍在且内容不丢',
+      Boolean(still) && still === area && still.value === beforePush,
+      { same: still === area, value: still ? still.value : null }
+    );
+
+    // 跨天 rollover 会改 carriedDays 导致该行重建；草稿与焦点必须保住
+    if (area) {
+      const carried = (window.__test.state().tasks.find((t) => t.id === '1') || {})
+        .carriedDays || 0;
+      window.__test.patchTask('1', { carriedDays: carried + 1 });
+      window.__test.pushState();
+      await sleep(150);
+      const rebuilt = document.querySelector('#taskList .note-inline textarea');
+      check(
+        'P5：行因跨天字段重建时草稿不丢',
+        Boolean(rebuilt) && rebuilt.value === beforePush,
+        { value: rebuilt ? rebuilt.value : null }
+      );
+      area = rebuilt;
+      await sleep(80);
+      check('P5：重建后焦点回到 textarea', document.activeElement === area, {
+        active: document.activeElement ? document.activeElement.tagName : null,
+      });
+    }
+
+    // blur 保存：只发一次 updateTask，note 正确；收起后按钮回来
+    if (area) {
+      window.__test.reset();
+      area.value = '改过的备注';
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      // 测试窗口是 show:false，HTMLElement.blur() 不一定派发 blur 事件，直接派发等价事件
+      area.dispatchEvent(new FocusEvent('blur'));
+      await sleep(150);
+      const saveCalls = callsOf('updateTask');
+      check(
+        'P5：blur 保存一次且只传 note',
+        saveCalls.length === 1 &&
+          saveCalls[0].args[1] &&
+          saveCalls[0].args[1].note === '改过的备注',
+        { calls: saveCalls.length, patch: saveCalls[0] ? saveCalls[0].args[1] : null }
+      );
+      check(
+        'P5：保存收起后备注按钮重新出现',
+        Boolean(noteRow(1) && noteRow(1).querySelector('.note-btn')),
+        { hasButton: Boolean(noteRow(1) && noteRow(1).querySelector('.note-btn')) }
+      );
+    }
+
+    // Esc 放弃修改：不写盘、收起
+    const row2 = noteRow(2);
+    if (row2) row2.querySelector('.note-btn').click();
+    await waitFor(() => document.querySelector('#taskList .note-inline textarea'));
+    await sleep(80);
+    const area2 = document.querySelector('#taskList .note-inline textarea');
+    if (area2) {
+      window.__test.reset();
+      area2.value = '不该保存的内容';
+      area2.dispatchEvent(new Event('input', { bubbles: true }));
+      area2.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      );
+      await sleep(120);
+      check(
+        'P5：Esc 放弃修改且不写盘',
+        callsOf('updateTask').length === 0 &&
+          !document.querySelector('#taskList .note-inline'),
+        { calls: callsOf('updateTask').length }
+      );
+      check(
+        'P5：Esc 收起后按钮重新出现',
+        Boolean(noteRow(2) && noteRow(2).querySelector('.note-btn')),
+        { hasButton: Boolean(noteRow(2) && noteRow(2).querySelector('.note-btn')) }
+      );
+    }
+
+    // 记录页：只给带备注的条目按钮，点开是纯文本
+    window.Panels.openHistory();
+    await sleep(150);
+    const historyRow = document.querySelector('#historySheet .history-row');
+    if (historyRow) {
+      historyRow.click();
+      await waitFor(() => document.querySelectorAll('#historySheet .history-line').length > 0);
+      const noteBtns = document.querySelectorAll('#historySheet .history-note-btn');
+      check('P5：记录页只有带备注的条目出现按钮', noteBtns.length === 1, {
+        count: noteBtns.length,
+      });
+      if (noteBtns.length === 1) {
+        noteBtns[0].click();
+        await sleep(60);
+        const block = document.querySelector('#historySheet .history-note');
+        check(
+          'P5：记录页备注可展开且文本正确',
+          Boolean(block) &&
+            !block.hidden &&
+            block.textContent === '历史备注第一行\n历史备注第二行',
+          { text: block ? block.textContent : null, hidden: block ? block.hidden : null }
+        );
+      } else {
+        check('P5：记录页备注可展开且文本正确', false);
+      }
+    } else {
+      check('P5：记录页能展开日期', false);
+    }
+    window.Panels.close();
+
+    // 原本没有备注的任务写入备注 → 收起后按钮转常显（守 sig 的 note 项）
+    const row2b = noteRow(2);
+    if (row2b) row2b.querySelector('.note-btn').click();
+    await waitFor(() => document.querySelector('#taskList .note-inline textarea'));
+    await sleep(80);
+    const area3 = document.querySelector('#taskList .note-inline textarea');
+    if (area3) {
+      window.__test.reset();
+      area3.value = '新加的备注';
+      area3.dispatchEvent(new Event('input', { bubbles: true }));
+      area3.dispatchEvent(new FocusEvent('blur'));
+      await sleep(150);
+      const rowAfter = noteRow(2);
+      const btnAfter = rowAfter ? rowAfter.querySelector('.note-btn') : null;
+      check(
+        'P5：保存后备注按钮转为常显',
+        Boolean(rowAfter && rowAfter.classList.contains('has-note')) &&
+          Boolean(btnAfter) &&
+          getComputedStyle(btnAfter).opacity === '0.55',
+        {
+          hasNote: rowAfter ? rowAfter.classList.contains('has-note') : null,
+          opacity: btnAfter ? getComputedStyle(btnAfter).opacity : null,
+        }
+      );
+    } else {
+      check('P5：保存后备注按钮转为常显', false);
+    }
+  }
+
   const failed = results.filter((r) => !r.ok);
   return { passed: results.length - failed.length, failed };
 })();

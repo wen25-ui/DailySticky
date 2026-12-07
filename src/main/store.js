@@ -76,6 +76,8 @@ function normalizeTask(t) {
     createdAt: t.createdAt || nowIso(),
     doneAt: t.done ? t.doneAt || nowIso() : null,
     slot: normalizeSlot(t.slot),
+    // 纯文本备注：空备注统一为 ''，上限 500 个 UTF-16 code unit（保留换行）
+    note: typeof t.note === 'string' ? t.note.slice(0, 500) : '',
     remind: {
       count: Number.isFinite(remind.count) ? remind.count : 0,
       lastAt: remind.lastAt || null,
@@ -99,6 +101,7 @@ function normalizeHistory(h) {
           title: i.title,
           doneAt: i.doneAt || null,
           archived: Boolean(i.archived),
+          note: typeof i.note === 'string' ? i.note.slice(0, 500) : '',
         }))
     : [];
   const done = items.filter((i) => !i.archived).length;
@@ -240,6 +243,49 @@ class Store {
   }
 }
 
+/**
+ * 每日记录 → CSV。列恒定 `日期,任务,状态,完成时间,备注`；备注换行压成 " / "，
+ * 空备注留空。抽成纯函数是为了让格式可单测，导出 handler 只负责选路径。
+ */
+function historyToCsv(history) {
+  const rows = [['日期', '任务', '状态', '完成时间', '备注']];
+  for (const h of Array.isArray(history) ? history : []) {
+    for (const item of h.items || []) {
+      rows.push([
+        h.date,
+        item.title,
+        item.archived ? '未完成归档' : '已完成',
+        item.doneAt ? new Date(item.doneAt).toLocaleString('zh-CN') : '',
+        String(item.note || '').replace(/\r?\n/g, ' / '),
+      ]);
+    }
+  }
+  return rows
+    .map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+    .join('\r\n');
+}
+
+/** 每日记录 → Markdown。条目带备注时，逐行追加缩进引用。 */
+function historyToMarkdown(history) {
+  const lines = ['# DailySticky 每日记录', ''];
+  for (const h of Array.isArray(history) ? history : []) {
+    lines.push(`## ${h.date}  （完成 ${h.done} / 计划 ${h.total}）`, '');
+    for (const item of h.items || []) {
+      const time = item.doneAt
+        ? new Date(item.doneAt).toTimeString().slice(0, 5)
+        : '未完成归档';
+      lines.push(`- [${item.archived ? ' ' : 'x'}] ${item.title}  _${time}_`);
+      if (item.note) {
+        for (const row of String(item.note).split(/\r?\n/)) {
+          lines.push(`  > ${row}`);
+        }
+      }
+    }
+    lines.push('');
+  }
+  return lines.join('\r\n');
+}
+
 module.exports = {
   Store,
   todayStr,
@@ -247,6 +293,9 @@ module.exports = {
   defaultData,
   normalizeSlot,
   normalizeTask,
+  normalizeHistory,
+  historyToCsv,
+  historyToMarkdown,
   migrate,
   SETTINGS_DEFAULTS,
 };

@@ -32,6 +32,7 @@
     if (DS.isImeEvent(event)) return;
     if (event.key === 'Escape') {
       if (!els.undoBar.hidden) return DS.tasks.hideUndo();
+      if (DS.rows.getOpenNoteId()) return DS.rows.closeNote();
       if (DS.rows.getOpenSlotId()) return DS.rows.closeSlot();
       return DS.closeSheets();
     }
