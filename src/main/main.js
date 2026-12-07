@@ -850,6 +850,10 @@ function setupIpc() {
       try {
         const raw = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'));
         const imported = migrate(raw);
+        // "重新导入数据"视作重新开始：清掉当天的免打扰作废标记（同日重启则保留）
+        for (const task of imported.tasks) {
+          if (task.remind) task.remind.voidedDate = null;
+        }
         data.tasks = imported.tasks;
         data.settings = imported.settings;
         data.history = imported.history;
